@@ -2,6 +2,10 @@
 
 Plan a home, a workshop or both, in 2D and 3D. Draw rooms to the millimetre, fill them from a library of things at their real size, then walk through.
 
+<p align="center">
+  <img src="docs/images/3d.webp" width="100%" alt="A home and workshop in Planium's shaded 3D view, with named rooms, furniture, a car in the workshop and the near walls lowered.">
+</p>
+
 ## What you get
 
 - **Quick drawing in 2D.** Rooms, walls, doors, windows, stairs, roofs, paving, dimensions and labels. Everything snaps, and any length can be typed in mm, cm, m or feet and inches.
@@ -12,6 +16,21 @@ Plan a home, a workshop or both, in 2D and 3D. Draw rooms to the millimetre, fil
 - **Plans, copies and history.** Versions are kept as you work, and any can be named, copied or brought back.
 - **Export.** PDF, SVG and PNG to scale. GLB, OBJ and STL for Blender, SketchUp or a 3D printer.
 - **Accounts.** Everyone has their own plans. The admin adds people. Two-factor sign-in if you want it.
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/images/2d.webp" alt="The same plan in 2D, with the item library, drawing tools, dimensions and room areas."></td>
+    <td width="50%"><img src="docs/images/flat.webp" alt="The same plan as an isometric line drawing."></td>
+  </tr>
+</table>
+
+<img src="docs/images/phone.webp" width="30%" align="right" alt="The plan open on a phone.">
+
+### On a phone
+
+Look round your plan in 2D and 3D, add items from the library, and move, turn or change them. Drawing walls is left to bigger screens.
+
+<br clear="right">
 
 ## Run it
 
@@ -71,3 +90,7 @@ npm run dev
 It opens on port 5190, with its data in `.data`. `npm test` runs the tests and `npm run build` checks types and builds.
 
 Built with [Hexium](https://github.com/Fergtato/hexium). To take its latest design: `npm run hexium update`.
+
+## Licence
+
+[MIT](LICENSE)
