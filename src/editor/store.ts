@@ -36,7 +36,7 @@ export interface EditorState {
   door: OpeningKind; window: OpeningKind; stair: Stair["kind"]; roofKind: Roof["kind"]; area: Area["kind"];
   /** Roofs are drawn solid and can be picked. */
   roofs: boolean;
-  levels: "this" | "upto" | "all"; lift: boolean; walls: "auto" | "up" | "low"; camera: "orbit" | "iso" | "walk";
+  levels: "this" | "upto" | "all"; lift: boolean; walls: "auto" | "up" | "low"; camera: "orbit" | "iso" | "top" | "walk";
 }
 
 const localKey = (id: string) => `planium.unsaved.${id}`;

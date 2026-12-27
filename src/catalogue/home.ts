@@ -53,6 +53,7 @@ export const home: Raw[] = [
   item("strip-light", "LED batten light", 1500, 70, 65, [box(0, 0, 0, 1500, 70, 65, hi)], { on: "ceiling", tags: "workshop garage tube lamp" }),
   item("rug", "Rug", 2400, 1700, 12, [box(0, 0, 0, 2400, 1700, 10), box(0, 0, 10, 2200, 1500, 2, dim)], { tags: "carpet living room" }),
   item("mirror", "Tall mirror", 600, 40, 1700, [box(0, 0, 0, 600, 40, 1700), box(0, 19, 25, 550, 2, 1650, { ...glass, no2d: true })], { on: "wall", z: 200, tags: "bedroom" }),
+  item("skylight", "Skylight", 780, 1180, 90, [box(0, -550, 0, 780, 80, 90), box(0, 550, 0, 780, 80, 90), box(-350, 0, 0, 80, 1020, 90), box(350, 0, 0, 80, 1020, 90), box(0, 0, 50, 620, 1020, 8, glass)], { on: "roof", tags: "roof window velux rooflight daylight" }),
   plant("plant-large", "Large plant", 900, 1700, 380), plant("plant-small", "Small plant", 350, 500, 180),
   item("coat-rack", "Coat and shoe bench", 1000, 400, 1900, [box(0, 0, 430, 1000, 400, 40, hi), box(0, 0, 150, 960, 380, 20, under), box(-490, 0, 0, 20, 400, 430, under), box(490, 0, 0, 20, 400, 430, under), box(0, -190, 470, 1000, 20, 1430), ...row(5, 900, (x) => rod("y", x, -140, 1650, 25, 80, { ...hi, no2d: true }))], { back: true, tags: "hall entrance storage" }),
   item("treadmill", "Treadmill", 850, 1900, 1400, [box(0, 0, 0, 850, 1900, 160), box(0, 60, 160, 520, 1600, 4, hi), box(-370, 700, 160, 60, 100, 1150), box(370, 700, 160, 60, 100, 1150), box(0, 720, 1250, 800, 220, 150)], { tags: "gym fitness running" }),

@@ -41,7 +41,7 @@ const ItemView = memo(function ItemView({ item: i, def, roof, z }: { item: Item;
 
 const KIT = new Set(["Homelab", "Workshop", "CNC and laser", "3D printing", "Energy"]);
 /** Storage and equipment wear the accent in Shaded. Everything else stays quiet. */
-export const isTeal = (d: ItemDef) => KIT.has(d.group) || /storage|cupboard|cabinet|drawers|shel(f|v)|wardrobe|fridge/.test(`${d.tags ?? ""} ${d.name}`.toLowerCase());
+export const isTeal = (d: ItemDef) => KIT.has(d.group) || (d.group !== "Outside" && /storage|cupboard|cabinet|drawers|shel(f|v)|wardrobe|fridge/.test(`${d.tags ?? ""} ${d.name}`.toLowerCase()));
 
 const itemOrder = (plan: Plan) => (a: Item, b: Item) => zOf(plan, a) - zOf(plan, b) || b.w * b.d - a.w * a.d;
 /** Rack gear is drawn as one: the rack's top is all you'd see. */

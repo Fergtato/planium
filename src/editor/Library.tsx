@@ -25,7 +25,7 @@ export function Library({ mine, reload, onMake, onPlaced, ai }: Props) {
 
   const use = (def: ItemDef) => {
     if (dragged.current) { dragged.current = false; return; }
-    if (phone || ed.state.mode === "3d") {
+    if (phone) {
       // No pointer to follow: it lands in the middle of what's in view, near enough to nudge.
       const { cx, cy, k } = ed.state.view;
       setPrefs({ recent: [def.id, ...getPrefs().recent.filter((x) => x !== def.id)].slice(0, 12) });
@@ -36,7 +36,7 @@ export function Library({ mine, reload, onMake, onPlaced, ai }: Props) {
     ed.place(def);
   };
   const start = (e: PointerEvent, def: ItemDef) => {
-    if (e.button || e.pointerType === "touch" || ed.state.mode === "3d") return;
+    if (e.button || e.pointerType === "touch") return;
     dragged.current = false;
     drag.current = { x: e.clientX, y: e.clientY, def, on: false };
     const move = (m: globalThis.PointerEvent) => {

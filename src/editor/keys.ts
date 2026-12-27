@@ -72,9 +72,10 @@ export function onKey(ed: Editor, e: KeyboardEvent, phone: boolean): boolean {
     if (key === "l") { actions.lock(ed); return true; }
     return false;
   }
+  if (s.mode === "3d" && /^[1-4]$/.test(key)) { ed.set({ camera: (["orbit", "iso", "top", "walk"] as const)[Number(key) - 1] }); return true; }
   if (key === "escape") {
     dispatchEvent(new Event("pl:escape"));
-    if (d) ed.set({ draft: null, guides: [] }); else if (s.tool !== "select") ed.use("select"); else if (s.sel.length) ed.select([]); else return false;
+    if (d) ed.set({ draft: null, guides: [] }); else if (s.tool !== "select") ed.use("select"); else if (s.sel.length) ed.select([]); else if (s.mode === "3d" && s.camera === "walk") ed.set({ camera: "orbit" }); else return false;
     return true;
   }
   // Typed sizes while drawing.

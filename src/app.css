@@ -143,6 +143,19 @@ input.pl-dimedit { width: 84px; border-color: var(--accent); outline: none; }
 @keyframes pl-in { from { opacity: 0; } }
 @keyframes pl-rise { from { opacity: 0; transform: translateY(4px); } }
 
+/* 3D */
+.pl-3d { position: absolute; inset: 0; overflow: hidden; background: var(--bg-000); touch-action: none; user-select: none; -webkit-user-select: none; animation: pl-in var(--dur-1) var(--ease-out) backwards; }
+.pl-3d canvas { display: block; width: 100%; height: 100%; }
+.pl-3d.is-grabbing { cursor: grabbing; }
+.pl-3d.is-over { cursor: pointer; }
+.pl-3d.is-walking { cursor: crosshair; }
+.pl-tags { position: absolute; inset: 0; pointer-events: none; }
+.pl-tag { position: absolute; top: 0; left: 0; color: var(--ink-100); font: var(--text-data); text-transform: uppercase; letter-spacing: .06em; white-space: nowrap; opacity: 0; transition: opacity var(--dur-2) var(--ease-out); }
+.pl-tag.is-on { opacity: 1; }
+.pl-tag b { position: absolute; bottom: 0; left: 0; padding: 0 var(--space-1); font-weight: inherit; transform: translate(-50%, 0); text-shadow: 0 0 4px var(--bg-000), 0 0 4px var(--bg-000), 0 0 8px var(--bg-000); }
+.pl-tag i { position: absolute; top: 0; left: 0; width: 1px; background: var(--ink-300); }
+.pl-tag i::after { content: ""; position: absolute; bottom: -2px; left: -2px; width: 5px; height: 5px; background: var(--ink-200); border-radius: 50%; }
+
 /* Floating controls */
 .pl-tools { position: absolute; top: 50%; left: var(--space-3); display: grid; gap: 2px; padding: var(--space-1); border-radius: var(--radius-md); transform: translateY(-50%); }
 .pl-tools > button, .pl-act { position: relative; display: grid; place-items: center; width: 32px; height: 32px; padding: 0; border: 0; border-radius: var(--radius-sm); background: none; color: var(--ink-200); cursor: pointer; transition: background var(--dur-1) var(--ease-out), color var(--dur-1) var(--ease-out); }

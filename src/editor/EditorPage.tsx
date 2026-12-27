@@ -16,7 +16,7 @@ import { actions, onKey } from "./keys.ts";
 import { Library } from "./Library";
 import { fitView, Stage } from "./Stage";
 import { Editor, EditorContext, forget, unsaved, useEd, useEditor } from "./store.ts";
-import { Floors, Options, Tools, Zoom } from "./Toolbar";
+import { Cameras, Floors, Options, Tools, View3dOptions, Zoom } from "./Toolbar";
 
 const load3d = () => import("../three/View3d");
 const View3d = lazy(load3d);
@@ -77,7 +77,11 @@ function Workspace({ reload }: { reload: () => void }) {
   useEffect(() => { const t = setTimeout(() => void load3d(), 2500); return () => clearTimeout(t); }, []);
 
   const rename = async (to: string) => { setNaming(false); const n = to.trim().slice(0, 100); if (!n || n === name) return; ed.set({ name: n }); try { await api(`/plans/${ed.state.id}`, { method: "PATCH", json: { name: n } }); } catch (e) { ed.set({ name }); toast(message(e), { icon: "info" }); } };
-  const setMode = useCallback((m: string) => { ed.set({ mode: m as "2d" | "3d", tool: "select", placing: null, draft: null, guides: [], hover: null }); }, [ed]);
+  const setMode = useCallback((m: string) => {
+    // 3D swings back to face straight down first, then hands over.
+    if (m === "2d" && ed.state.mode === "3d" && !dispatchEvent(new Event("pl:flatten", { cancelable: true }))) return;
+    ed.set({ mode: m as "2d" | "3d", tool: "select", placing: null, draft: null, guides: [], hover: null });
+  }, [ed]);
   const history = async () => { await ed.save(); navigate(`/plan/${ed.state.id}/history`); };
   const saveAs = async () => {
     const n = await dialog.prompt("Name this version", "");
@@ -115,21 +119,22 @@ function Workspace({ reload }: { reload: () => void }) {
       <div className="pl-work">
         <div className="pl-view">
           {mode === "2d" ? <Stage /> : <Suspense fallback={<><Stage /><div className="pl-wait is-over"><Spinner size={20} /></div></>}><View3d /></Suspense>}
-          {mode === "2d" && !phone && <><Tools /><Options /></>}
+          {!phone && (mode === "2d" ? <><Tools /><Options /></> : <Cameras />)}
           <Conflict reload={reload} />
           <div className="pl-corner is-left"><Saved /></div>
           <div className="pl-corner is-right">
             {mode === "2d" && !phone && <button type="button" {...more.trigger} className="pl-floorbtn cx-floating" aria-label="View options"><Icon name="eye" size={16} /></button>}
             <Menu open={more.open} onClose={more.close} anchor={more.ref} placement="top-end">
               <MenuTitle>Show</MenuTitle>
-              <MenuItem checked={dims} onSelect={() => setPrefs({ dims: !dims })}>Dimensions</MenuItem>
-              <MenuItem checked={roofs} onSelect={() => ed.set({ roofs: !roofs, sel: [] })}>Roofs and what's on them</MenuItem>
+              <MenuItem checked={dims} onClick={() => setPrefs({ dims: !dims })}>Dimensions</MenuItem>
+              <MenuItem checked={roofs} onClick={() => ed.set({ roofs: !roofs, sel: [] })}>Roofs and what's on them</MenuItem>
               <MenuSeparator />
-              <MenuItem checked={magnet} hint="Alt" onSelect={() => setPrefs({ magnet: !magnet })}>Snap into place</MenuItem>
+              <MenuItem checked={magnet} hint="Alt" onClick={() => setPrefs({ magnet: !magnet })}>Snap into place</MenuItem>
             </Menu>
             {hasRoofs && mode === "2d" && roofs && <button type="button" className="pl-floorbtn cx-floating" onClick={() => ed.set({ roofs: false, sel: [] })}><ToolIcon name="roof" size={16} />Hide roofs</button>}
+            {mode === "3d" && <View3dOptions phone={phone} />}
             <Floors />
-            {mode === "2d" && !phone && <Zoom />}
+            {!phone && <Zoom />}
           </div>
           {phone && <PhoneActions onLibrary={() => setSheet("library")} onDetails={() => setSheet("details")} />}
         </div>
@@ -146,12 +151,12 @@ function Workspace({ reload }: { reload: () => void }) {
 }
 
 function PhoneActions({ onLibrary, onDetails }: { onLibrary: () => void; onDetails: () => void }) {
-  const ed = useEditor(), sel = useEd((s) => s.sel), mode = useEd((s) => s.mode);
+  const ed = useEditor(), sel = useEd((s) => s.sel);
   const turns = sel.some((s) => ["item", "stair", "roof"].includes(s.kind));
   return (
     <div className="pl-phoneacts cx-floating">
       <Button variant="ghost" icon="plus" aria-label="Add an item" onClick={onLibrary} />
-      {mode === "2d" && !sel.length && <Button variant="ghost" icon="fit" aria-label="Fit the plan" onClick={fitView} />}
+      {!sel.length && <Button variant="ghost" icon="fit" aria-label="Fit the plan" onClick={fitView} />}
       {sel.length > 0 && <>{turns && <Act tool="turn" name="Turn a quarter" onClick={() => actions.turn(ed)} />}<Act icon="copy" name="Duplicate" onClick={() => actions.duplicate(ed)} /><Act icon="trash" name="Delete" danger onClick={() => actions.remove(ed)} /></>}
       <Button variant="ghost" icon="info" aria-label="Details" onClick={onDetails} />
     </div>
