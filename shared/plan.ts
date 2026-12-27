@@ -20,7 +20,7 @@ const text = z.string().max(200);
  * underside from the item's underside. w, d, h are its box before `turn`.
  */
 export const partSchema = z.object({
-  s: z.enum(["box", "cyl", "cone", "ball", "prism", "wedge"]),
+  s: z.enum(["box", "cyl", "cone", "ball", "prism"]),
   x: z.number().min(-20000).max(20000),
   y: z.number().min(-20000).max(20000),
   z: z.number().min(-20000).max(20000),
