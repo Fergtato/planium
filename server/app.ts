@@ -11,6 +11,7 @@ import type { Config } from "./config.ts";
 import { openDb } from "./db.ts";
 import { planRoutes, Stop, type Env } from "./plans.ts";
 import { headers, httpsOnly, originCheck } from "./security.ts";
+import pkg from "../package.json" with { type: "json" };
 
 export async function createApp(config: Config, clock: () => number = Date.now) {
   const db = openDb(join(config.dir, "planium.db"));
@@ -36,7 +37,7 @@ export async function createApp(config: Config, clock: () => number = Date.now) 
     h.set("x-planium-ip", (config.ipHeader && h.get(config.ipHeader)) || ip || "127.0.0.1");
     return auth.handler(new Request(c.req.raw, { headers: h }));
   });
-  app.get("/api/instance", (c) => c.json({ needsSetup: countUsers(db) === 0, version: "1.0.0" } satisfies Instance));
+  app.get("/api/instance", (c) => c.json({ needsSetup: countUsers(db) === 0, version: pkg.version } satisfies Instance));
 
   // Everything below needs a session. The person always comes from it, never from the request.
   const api = new Hono<Env>();

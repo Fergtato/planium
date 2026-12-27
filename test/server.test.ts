@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createApp } from "../server/app.ts";
@@ -21,6 +21,7 @@ test("the first account is the admin, and sign-up then closes", async () => {
   const r = await s.call("/api/auth/sign-up/email", { json: { name: "Eve", email: "eve@example.com", password: "letmein-please" } });
   assert.equal(r.status, 403);
   assert.equal((await s.call("/api/instance")).body.needsSetup, false);
+  assert.equal((await s.call("/api/instance")).body.version, JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")).version);
 });
 
 test("the first account can't be made through a public tunnel", async () => {
