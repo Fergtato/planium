@@ -1,4 +1,4 @@
-import { itemDefSchema, planSchema, type ItemDef, type Plan, type PlanFull, type PlanInfo } from "../shared/plan.ts";
+import { itemsToAdd, planSchema, type ItemDef, type Plan, type PlanFull, type PlanInfo } from "../shared/plan.ts";
 import { api, saveFile } from "./api";
 import { thumbOf } from "./thumb.ts";
 
@@ -25,6 +25,6 @@ export async function openFile(file: File): Promise<PlanInfo[]> {
   });
   const made: PlanInfo[] = [];
   for (const p of plans) made.push(await api<PlanInfo>("/plans", { json: { ...p, thumb: thumbOf(p.doc) } }));
-  for (const i of Array.isArray(raw.items) ? raw.items : []) { const d = itemDefSchema.safeParse(i); if (d.success && d.data.id.startsWith("my:")) await api(`/items/${d.data.id}`, { method: "PUT", json: d.data }); }
+  if (raw.items) for (const d of itemsToAdd(raw.items, await api<ItemDef[]>("/items"))) await api(`/items/${encodeURIComponent(d.id)}`, { method: "PUT", json: d });
   return made;
 }

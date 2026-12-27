@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { emptyFloor, emptyPlan, floorBase, newId, planSchema, thumbSchema } from "../shared/plan.ts";
+import { itemsToAdd, emptyFloor, emptyPlan, floorBase, newId, planSchema, thumbSchema } from "../shared/plan.ts";
 
 const withCorner = (x: unknown) => { const p: any = emptyPlan(); p.floors[0].corners.push({ id: "a", x, y: 0 }); return planSchema.safeParse(p).success; };
 
@@ -19,3 +19,9 @@ test("a saved picture can only hold path data", () => {
   assert.equal(thumbSchema.safeParse({ box: [0, 0, 1, 1], walls: '"/><script>', items: "" }).success, false);
 });
 test("ids are unique and pass the schema", () => { const s = new Set(Array.from({ length: 5000 }, newId)); assert.equal(s.size, 5000); });
+test("bringing back a backup never replaces an item you already have", () => {
+  const def = (id: string, name: string) => ({ id, name, group: "My items", w: 100, d: 100, h: 100, parts: [{ s: "box", x: 0, y: 0, z: 0, w: 100, d: 100, h: 100 }] });
+  const got = itemsToAdd([def("my:a", "Old bench"), def("my:b", "Shelf"), def("rack-42", "Not mine"), { id: "my:c" }, null], [{ id: "my:a" }]);
+  assert.deepEqual(got.map((d) => d.name), ["Shelf"]);
+  assert.deepEqual(itemsToAdd(undefined, []), []);
+});

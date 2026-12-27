@@ -170,3 +170,9 @@ export interface PlanInfo { id: string; name: string; rev: number; createdAt: nu
 export interface PlanFull extends PlanInfo { doc: Plan }
 export interface VersionInfo { id: string; at: number; name: string | null; auto: boolean; thumb: Thumb | null }
 export interface Instance { needsSetup: boolean; version: string }
+
+/** The person's own items in a backup that they don't have now. One they still have stays as it is. */
+export function itemsToAdd(raw: unknown, have: { id: string }[]): ItemDef[] {
+  const ids = new Set(have.map((d) => d.id));
+  return (Array.isArray(raw) ? raw : []).flatMap((i) => { const d = itemDefSchema.safeParse(i); return d.success && d.data.id.startsWith("my:") && !ids.has(d.data.id) ? [d.data] : []; });
+}
