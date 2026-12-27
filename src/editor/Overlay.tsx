@@ -30,7 +30,7 @@ export function Overlay({ w, h, phone }: { w: number; h: number; phone: boolean 
   return (
     <>
       <svg className="pl-over" width={w} height={h} aria-hidden>
-        {roomLabels && s.rooms.map((r) => <RoomName key={r.key} at={S(r.at)} name={r.name} area={fmtArea(r.area, units)} room={(bounds(r.poly)![2] * k)} />)}
+        {roomLabels && s.rooms.map((r) => <RoomName key={r.key} at={S(r.at)} name={r.name} area={fmtArea(r.area, units)} room={bounds(r.poly)![2] * k} high={bounds(r.poly)![3] * k} />)}
         {f.labels.map((l) => <text key={l.id} className="pl-label" style={{ fontSize: Math.max(4, l.size * k) }} x={S([l.x, l.y])[0]} y={S([l.x, l.y])[1]}>{l.text}</text>)}
         {outer.map((d, i) => <DimLine key={i} a={S(d.a)} b={S(d.b)} out={d.out} off={34} text={fmt(d.len, units, true)} quiet />)}
         {f.measures.map((m) => { const a = S([m.x1, m.y1]), b = S([m.x2, m.y2]), u = unit(sub(b, a)); return <DimLine key={m.id} a={a} b={b} out={[u[1], -u[0]]} off={0} text={fmt(dist([m.x1, m.y1], [m.x2, m.y2]), units)} />; })}
@@ -70,10 +70,13 @@ function Picked({ plan, f, s }: { plan: Plan; f: Floor; s: Sel }) {
   const p = polyOf(plan, f, s);
   return p ? <path className={`pl-picked is-${s.kind}`} d={s.kind === "measure" ? line(p) : loop(p)} /> : null;
 }
-function RoomName({ at, name, area, room }: { at: Pt; name: string; area: string; room: number }) {
+function RoomName({ at, name, area, room, high }: { at: Pt; name: string; area: string; room: number; high: number }) {
   if (room < 46) return null;
-  const fits = name.length * 7.4 < room - 8;
-  return <g className="pl-room" transform={`translate(${at[0]} ${at[1]})`}>{name && fits && <text className="pl-room__name">{name}</text>}{room > 70 && <text className="pl-room__area" y={name && fits ? 16 : 0}>{area}</text>}</g>;
+  // A long name goes on two lines. An area on its own says nothing, so it only follows a name.
+  const fits = (s: string) => s.length * 7.4 < room - 8, words = name.split(" "), cut = words.map((_, i) => [words.slice(0, i + 1).join(" "), words.slice(i + 1).join(" ")]).sort((a, b) => Math.max(a[0].length, a[1].length) - Math.max(b[0].length, b[1].length))[0].filter(Boolean);
+  const lines = !name ? [] : fits(name) ? [name] : cut.every(fits) ? cut : null;
+  if (!lines || high < lines.length * 16 + 8) return null;
+  return <g className="pl-room" transform={`translate(${at[0]} ${at[1] - (lines.length > 1 ? 8 : 0)})`}>{lines.map((l, i) => <text key={i} className="pl-room__name" y={i * 16}>{l}</text>)}{room > 70 && high > lines.length * 16 + 34 && <text className="pl-room__area" y={lines.length * 16}>{area}</text>}</g>;
 }
 const Cross = ({ at }: { at: Pt }) => <path className="pl-cross" d={`M${at[0] - 7} ${at[1]}h14M${at[0]} ${at[1] - 7}v14`} />;
 

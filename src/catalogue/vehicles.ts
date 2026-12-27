@@ -41,6 +41,8 @@ const vehicle = (id: string, name: string, c: Car, tags: string, extra: Part[] =
 const van = (w: number, l: number, h: number, wheel: number, clear: number, nose: number): Part[] => [
   { s: "prism", plane: "side", x: 0, y: 0, z: clear, w: w - 2, d: l, h: h - clear, pts: [[-0.5, -0.5], [0.5, -0.5], [0.5, -0.12], [0.5 - nose * 0.45, 0.06], [0.5 - nose, 0.42], [0.5 - nose - 0.04, 0.5], [-0.49, 0.5], [-0.5, 0.46]] },
   box(0, l * (0.5 - nose * 0.72), clear + (h - clear) * 0.93, w * 0.9, l * nose * 0.46, 1, glass),
+  // Where the windscreen meets the roof.
+  box(0, l * (0.5 - nose - 0.045), h - 2, w * 0.92, 14, 2, hi),
   ...[l / 2 - 900, -l / 2 + 1050].flatMap((y) => [-1, 1].flatMap((i) => [rod("x", i * (w / 2 - 110), y, 0, wheel, 220, { ...dim, no2d: true }), rod("x", i * (w / 2 - 1), y, wheel * 0.25, wheel * 0.5, 2, { ...hi, no2d: true })])),
   ...[-1, 1].flatMap((i) => [box(i * (w / 2 - 1), l * (0.5 - nose * 1.15), clear + (h - clear) * 0.55, 2, l * nose * 0.6, (h - clear) * 0.26, { ...glass, no2d: true })]),
 ];

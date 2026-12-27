@@ -19,7 +19,7 @@ const table = (id: string, name: string, w: number, d: number, seats: number): R
   ], { tops: [750], tags: "dining kitchen chairs eat" });
 };
 const wardrobe = (w: number, doors: number): Raw => item(`wardrobe-${w}`, `Wardrobe ${w}`, w, 600, 2100, cabinet(w, 600, 0, 2100, doors, 1), { back: true, tags: "bedroom storage closet cupboard" });
-const plant = (id: string, name: string, dia: number, h: number, pot: number): Raw => item(id, name, dia, dia, h, [cone(0, 0, 0, pot, h * 0.28, 0.99), ...row(5, 360, (a, i) => { const r = dia * 0.2, t = (a * Math.PI) / 180, s = dia * 0.58; return ball(Math.cos(t) * r, Math.sin(t) * r, h * (0.36 + (i % 3) * 0.07), s, s, h * 0.42, hi); }), ball(0, 0, h * 0.55, dia, dia, h * 0.45, hi), cyl(0, 0, h * 0.28, 20, h * 0.3, under)], { tags: "house plant green pot" });
+const plant = (id: string, name: string, dia: number, h: number, pot: number): Raw => item(id, name, dia, dia, h, [cone(0, 0, 0, pot, h * 0.28, 0.99), ...[0, 1, 2, 3, 4, 5, 6, 7].map((i) => { const r = dia * 0.27, t = (i * Math.PI) / 4, s = dia * 0.46; return ball(Math.cos(t) * r, Math.sin(t) * r, h * (0.34 + (i % 2) * 0.12), s, s, h * 0.38, hi); }), ball(0, 0, h * 0.6, dia * 0.5, dia * 0.5, h * 0.4, hi), cyl(0, 0, h * 0.28, 20, h * 0.3, under)], { tags: "house plant green pot" });
 
 export const home: Raw[] = [
   base("kitchen-600", "Kitchen unit 600", 600, 1, 1), base("kitchen-800", "Kitchen unit 800", 800, 2, 1), base("kitchen-drawers", "Kitchen drawers 800", 800, 1, 3),

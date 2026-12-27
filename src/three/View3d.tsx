@@ -23,7 +23,7 @@ export default function View3d() {
   const box = useRef<HTMLDivElement>(null), canvas = useRef<HTMLCanvasElement>(null), tags = useRef<HTMLDivElement>(null), world = useRef<World | null>(null), g = useRef<Gesture | null>(null), fingers = useRef(new Map<number, Pt>());
   const [broken, setBroken] = useState(false), [over, setOver] = useState(false), [grab, setGrab] = useState(false);
   const plan = useEd((s) => s.plan), floorId = useEd((s) => s.floor), camera = useEd((s) => s.camera), lift = useEd((s) => s.lift), levels = useEd((s) => s.levels);
-  const labelled = lift && camera !== "walk" ? plan.floors : plan.floors.filter((f) => f.id === floorId), covered = levels === "all" && !lift && plan.roofs.length > 0, rooms = roomLabels && !covered && camera !== "walk" ? labelled.flatMap((f) => shapes(f).rooms.filter((r) => r.name).map((r) => ({ key: `${f.id}:${r.key}`, name: r.name, at: r.at, floor: f.id }))) : [];
+  const labelled = lift && camera !== "walk" ? plan.floors : plan.floors.filter((f) => f.id === floorId), covered = levels === "all" && !lift && plan.roofs.length > 0, rooms = roomLabels && !covered && camera !== "walk" ? labelled.flatMap((f) => shapes(f).rooms.filter((r) => r.name).map((r) => ({ key: `${f.id}:${r.key}`, name: r.name, at: r.at, area: r.area, floor: f.id }))) : [];
   const roomsNow = useRef(rooms);
   roomsNow.current = rooms;
 
@@ -39,13 +39,19 @@ export default function View3d() {
       if (!list) return;
       // Names stand on a thin line, shorter the more it's seen from above.
       const rise = 54 * Math.cos((w.pose.el * Math.PI) / 180) ** 0.6, up = Number.isFinite(rise) ? rise : 0;
-      roomsNow.current.forEach((r, i) => {
-        const el = list[i] as HTMLElement | undefined;
+      // Biggest rooms first: a name that would land on another one waits until there's space.
+      const taken: number[][] = [];
+      [...roomsNow.current.keys()].sort((a, b) => roomsNow.current[b].area - roomsNow.current[a].area).forEach((i) => {
+        const r = roomsNow.current[i], el = list[i] as HTMLElement | undefined;
         if (!el) return;
         const top = w.project(r.at, w.topOf(r.floor) * Math.min(1, up / 30), r.floor), foot = w.project(r.at, 0, r.floor), y = Math.min(top.y, foot.y) - up * 0.4;
         el.style.transform = `translate(${top.x.toFixed(1)}px, ${y.toFixed(1)}px)`;
         (el.lastElementChild as HTMLElement).style.height = `${Math.max(0, foot.y - y).toFixed(1)}px`;
-        el.classList.toggle("is-on", foot.ahead && !g.current?.is.startsWith("dr"));
+        // About 8 px a letter: measuring would make the page lay itself out on every frame.
+        const gap = el.classList.contains("is-on") ? 0 : 8, half = r.name.length * 4.1, spot = [top.x - half, y - 16, top.x + half, y];
+        const clear = foot.ahead && !taken.some((o) => spot[0] - gap < o[2] && spot[2] + gap > o[0] && spot[1] - gap < o[3] && spot[3] + gap > o[1]);
+        if (clear) taken.push(spot);
+        el.classList.toggle("is-on", clear && !g.current?.is.startsWith("dr"));
       });
     };
     // Snapping and the way back to 2D both need to know what's in view.

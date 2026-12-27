@@ -58,6 +58,12 @@ function hull(points: Pt[]): Pt[] {
 const LIGHT: Pt = unit([-0.75, 1]), STEPS = 12;
 const swept = (polys: { poly: Pt[]; reach: number }[], k: number) => polys.map(({ poly, reach }) => loop(hull([...poly, ...poly.map((p) => add(p, LIGHT, reach * k))]))).join("");
 
+/** An item's own outline from above, so a round thing casts a round shadow. */
+function shadeOf(i: Item, def: ItemDef): Pt[] {
+  const kx = ((i.mirror ? -1 : 1) * i.w) / def.w, ky = i.d / def.d, pts = symbolOf(def).filter((o) => !o.open).flatMap((o) => o.pts);
+  return hull(pts.map(([x, y]) => add([i.x, i.y], turn([x * kx, y * ky], i.rot))));
+}
+
 const Shadows = memo(function Shadows({ polys, name }: { polys: { poly: Pt[]; reach: number }[]; name: string }) {
   return <g className={`pl-shadow is-${name}`}>{Array.from({ length: STEPS }, (_, i) => <path key={i} d={swept(polys, (i + 1) / STEPS)} />)}</g>;
 });
@@ -141,7 +147,7 @@ export const Scene = memo(function Scene({ plan, floor, shaded, roofs }: Props) 
       {shaded && <Shadows name="wall" polys={[...s.walls.values()].map((w) => ({ poly: w.poly, reach: Math.min(1500, (w.wall.h ?? floor.height) * 0.42) }))} />}
       {below?.stairs.map((x) => <StairArt key={x.id} s={x} rise={below.height + 300} above />)}
       {floor.stairs.map((x) => <StairArt key={x.id} s={x} rise={floor.height + 300} />)}
-      {shaded && <Shadows name="item" polys={floor.items.filter((i) => !i.roof && zOf(plan, i) < 200 && i.h > 60).map((i) => ({ poly: itemPoly(plan, i), reach: Math.min(520, i.h * 0.3) }))} />}
+      {shaded && <Shadows name="item" polys={floor.items.filter((i) => !i.roof && zOf(plan, i) < 200 && i.h > 60).map((i) => ({ poly: shadeOf(i, defOf(plan, i)), reach: Math.min(520, i.h * 0.3) }))} />}
       <Items plan={plan} floor={floor} roofs={plan.roofs} on={false} />
       <Walls floor={floor} shaded={shaded} />
       {floor.openings.map((o) => <OpeningArt key={o.id} floor={floor} o={o} />)}

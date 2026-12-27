@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { getConnInfo } from "@hono/node-server/conninfo";
 import { serveStatic } from "@hono/node-server/serve-static";
-import { Hono } from "hono";
+import { Hono, type Context } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import type { Instance } from "../shared/plan.ts";
 import { aiRoutes } from "./ai.ts";
@@ -57,12 +57,12 @@ export async function createApp(config: Config, clock: () => number = Date.now) 
   app.route("/api", api);
 
   if (config.web) {
-    const web = config.web, page = readFileSync(join(web, "index.html"), "utf8");
+    const web = config.web, page = (c: Context) => { c.header("cache-control", "no-cache"); return c.html(readFileSync(join(web, "index.html"), "utf8")); }; // read each time, so an update shows without a restart
     app.use("/assets/*", async (c, next) => { await next(); if (c.res.ok) c.res.headers.set("cache-control", "public, max-age=31536000, immutable"); });
-    app.get("/index.html", (c) => c.html(page));
-    app.get("*", async (c, next) => (c.req.path === "/" ? c.html(page) : next()), serveStatic({ root: web }));
+    app.get("/index.html", page);
+    app.get("*", async (c, next) => (c.req.path === "/" ? page(c) : next()), serveStatic({ root: web }));
     app.get("/assets/*", (c) => c.text("Not found", 404)); // never answer a missing script with the page
-    app.get("*", (c) => { c.header("cache-control", "no-cache"); return c.html(page); });
+    app.get("*", page);
   }
   return { app, db, auth, close: () => db.close() };
 }

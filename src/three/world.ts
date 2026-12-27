@@ -93,6 +93,8 @@ export class World {
       unseen: new MeshBasicMaterial({ colorWrite: false, depthWrite: false }),
     };
     this.gl.shadowMap.enabled = shaded;
+    // Black shadows suit a dark page. On a light one they'd be the loudest thing there.
+    this.sun.shadow.intensity = this.p.back.getHSL({ h: 0, s: 0, l: 0 }).l > 0.5 ? 0.4 : 1;
     this.gl.setClearColor(this.p.back);
     this.geos.forEach((g) => { g.body?.dispose(); g.glass?.dispose(); g.lines.dispose(); });
     this.geos.clear();

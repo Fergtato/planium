@@ -1,5 +1,65 @@
 # Planium
 
+Plan a home, a workshop or both, in 2D and 3D. Draw rooms to the millimetre, fill them from a library of things at their real size, then walk through.
+
+## What you get
+
+- **Quick drawing in 2D.** Rooms, walls, doors, windows, stairs, roofs, paving, dimensions and labels. Everything snaps, and any length can be typed in mm, cm, m or feet and inches.
+- **3D from the same plan.** Orbit, isometric, from above, or walk through it. Walls in the way drop out of sight. Flat line drawing or Shaded, in both 2D and 3D.
+- **290 items to scale.** Homelab and racks, 3D printers, workshop, CNC and laser, desks and gaming, energy and solar, vehicles, home and garden. Place them inside, outside or on the roof.
+- **Make your own with AI.** Describe a piece, add pictures, give exact sizes, or any mix. Works with Claude, OpenAI, Gemini, Ollama and anything that speaks the OpenAI format.
+- **Floors.** Add, copy and reorder them, see the one below faintly, or lift them apart in 3D.
+- **Plans, copies and history.** Versions are kept as you work, and any can be named, copied or brought back.
+- **Export.** PDF, SVG and PNG to scale. GLB, OBJ and STL for Blender, SketchUp or a 3D printer.
+- **Accounts.** Everyone has their own plans. The admin adds people. Two-factor sign-in if you want it.
+
+## Run it
+
+```bash
+docker build -t planium .
+```
+
+```bash
+docker run -d --name planium -p 30270:8080 -v planium:/data planium
+```
+
+Open `http://<your server>:30270` and make the first account. It's the admin, and sign-up closes after it.
+
+**Make that first account on the direct address and port.** Planium refuses to make it through a proxy or tunnel, so a stranger can't claim a new install from the internet.
+
+Everything is in `/data`: the plans, the accounts, and the secret that signs sessions and encrypts the AI key. Back up the whole folder.
+
+### On the internet
+
+Put it behind something that gives it https, such as a Cloudflare tunnel, and set:
+
+| Setting | What it is |
+| :-- | :-- |
+| `PLANIUM_URL` | Its https address, such as `https://plans.example.com` |
+| `TRUSTED_IP_HEADER` | The header your proxy puts the visitor's address in. `cf-connecting-ip` for Cloudflare. Sign-in limits use it, so set it only if every visit comes through that proxy. |
+
+### On TrueNAS
+
+Copy `.env.example` to `.env`, fill it in, then run `tools/deploy.sh`. It builds here, copies the result over SSH and makes or updates the app.
+
+### AI
+
+Connect it in Settings, as an admin. The key is encrypted and never shown again. Descriptions and pictures go to the provider you choose, and people are told so before the first use. What comes back is a list of shapes and sizes, which is checked and never run.
+
+## Shortcuts
+
+| Key | Does | Key | Does |
+| :-- | :-- | :-- | :-- |
+| <kbd>V</kbd> <kbd>W</kbd> <kbd>R</kbd> | Select, wall, room | <kbd>R</kbd>, <kbd>Shift R</kbd> | Turn what's selected or being placed |
+| <kbd>D</kbd> <kbd>O</kbd> <kbd>N</kbd> | Door, opening, window | <kbd>F</kbd> | Mirror what's selected |
+| <kbd>S</kbd> <kbd>F</kbd> <kbd>A</kbd> | Stairs, roof, outside area | <kbd>Ctrl D</kbd> | Duplicate |
+| <kbd>M</kbd> <kbd>T</kbd> | Measure, label | <kbd>Ctrl G</kbd> <kbd>Ctrl L</kbd> | Group, lock |
+| Type a length | The size of the wall or room you're drawing, such as <code>4200 x 3600</code> | Arrow keys | Move 10 mm, or 100 mm with Shift |
+| <kbd>1</kbd> to <kbd>4</kbd> | In 3D: orbit, isometric, from above, walk | <kbd>Ctrl Z</kbd> <kbd>Ctrl Y</kbd> | Undo, redo |
+| <kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> | While walking: move | <kbd>Ctrl 0</kbd> | Fit the plan on screen |
+
+## Work on it
+
 ```bash
 npm install
 ```
@@ -7,5 +67,7 @@ npm install
 ```bash
 npm run dev
 ```
+
+It opens on port 5190, with its data in `.data`. `npm test` runs the tests and `npm run build` checks types and builds.
 
 Built with [Hexium](https://github.com/Fergtato/hexium). To take its latest design: `npm run hexium update`.
