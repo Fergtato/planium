@@ -82,11 +82,11 @@ export function addWall(f: Floor, from: Pt, to: Pt, t: number): Floor {
 }
 
 /** A straight wall already standing where one side of a rectangle would go. `at` is that side, `lo` to `hi` its reach, `axis` the way it's measured. */
-function standing(f: Floor, axis: 0 | 1, at: number, lo: number, hi: number, near: number): { c: number; t: number } | null {
+function standing(f: Floor, axis: 0 | 1, at: number, lo: number, hi: number, near: number, beside = 0): { c: number; t: number } | null {
   let best: { c: number; t: number } | null = null;
   for (const w of f.walls) {
     const [a, b] = wallEnds(f, w), o = axis ? 0 : 1;
-    if (Math.abs(a[axis] - b[axis]) > 1 || Math.min(a[o], b[o]) >= hi || Math.max(a[o], b[o]) <= lo) continue;
+    if (Math.abs(a[axis] - b[axis]) > 1 || Math.min(a[o], b[o]) >= hi + beside || Math.max(a[o], b[o]) <= lo - beside) continue;
     if (Math.abs(a[axis] - at) <= w.t / 2 + near + 0.5 && (!best || Math.abs(a[axis] - at) < Math.abs(best.c - at))) best = { c: a[axis], t: w.t };
   }
   return best;
@@ -94,7 +94,7 @@ function standing(f: Floor, axis: 0 | 1, at: number, lo: number, hi: number, nea
 /** Moves a rectangle's sides onto the faces of walls they're near, so the new room shares those walls. */
 export function fitRoom(f: Floor, p: Pt, q: Pt, near: number, end = true): [Pt, Pt] {
   const side = (pt: Pt, other: Pt): Pt => ([0, 1] as const).map((k) => {
-    const o = k ? 0 : 1, w = Math.abs(other[k] - pt[k]) > 1 ? standing(f, k, pt[k], Math.min(p[o], q[o]) + 1, Math.max(p[o], q[o]) - 1, near) : null;
+    const o = k ? 0 : 1, w = Math.abs(other[k] - pt[k]) > 1 ? standing(f, k, pt[k], Math.min(p[o], q[o]) + 1, Math.max(p[o], q[o]) - 1, near, 150) : null;
     return w ? w.c + (Math.sign(other[k] - pt[k]) * w.t) / 2 : pt[k];
   }) as Pt;
   return [side(p, q), end ? side(q, p) : q];

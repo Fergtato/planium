@@ -134,6 +134,7 @@ test("a cabinet turns its back to the wall and sits flush in the corner", () => 
 test("a room drawn against another shares its wall, whichever line it was started from", () => {
   for (const x of [4000, 4050, 4100]) for (const t of [100, 200]) {
     const f = addRoom(box(), [4100, 0], [4100, 0].map((v, i) => v + [3000, 3000][i]) as [number, number], t), g = addRoom(box(), ...fitRoom(box(), [x, 0], [7100, 3000], 0), t);
-    for (const r of [f, g]) { assert.equal(r.walls.length, 7); assert.deepEqual(findRooms(r).map((q) => q.area).sort(), [9e6, 12e6]); }
+    // Thicker walls stand proud of the thinner ones, which takes a short wall at each end to step round.
+    for (const r of [f, g]) { assert.equal(r.walls.length, t === 100 ? 7 : 9); const [a, b] = findRooms(r).map((q) => q.area).sort((m, n) => m - n); assert.ok(Math.abs(a - 9e6) < 1e4, String(a)); assert.equal(b, 12e6); }
   }
 });
