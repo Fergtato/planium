@@ -36,6 +36,18 @@ export function leaned(p: Part): Pt[] {
   return ([[-1, -1], [1, -1], [1, 1], [-1, 1]] as Pt[]).map(([i, j]) => { const y = (i * p.d) / 2, z = (j * p.h) / 2; return [y * c - z * s, y * s + z * c]; });
 }
 
+/** Trees and bushes from above: branches from the trunk, forking on the way out. */
+function branches(def: ItemDef): Outline[] {
+  const n = Math.max(7, Math.min(13, Math.round(def.w / 330))), R = Math.min(def.w, def.d) / 2, out: Outline[] = [];
+  for (let i = 0; i < n; i++) {
+    // Uneven on purpose, but the same every time.
+    const wob = ((i * 7919) % 17) / 17, a = (i * 360) / n + wob * 14, reach = R * (0.78 + wob * 0.16), at = (d: number, by = 0): Pt => turn([d, 0], a + by);
+    out.push({ open: true, tone: "dim", pts: [at(R * 0.12), at(reach * 0.55, 3), at(reach)] });
+    for (const [d, s] of [[0.4, 1], [0.55, -1], [0.72, 1]]) out.push({ open: true, tone: "dim", pts: [at(reach * d, d > 0.5 ? 3 : 2), at(reach * (d + 0.24), s * 15)] });
+  }
+  return out;
+}
+
 export function symbol(def: ItemDef): Outline[] {
   const out: (Outline & { z: number })[] = [];
   for (const p of def.parts) {
@@ -58,5 +70,6 @@ export function symbol(def: ItemDef): Outline[] {
   }
   out.sort((a, b) => a.z - b.z);
   if (!out.length) out.push({ z: 0, pts: SQUARE.map(([x, y]) => [x * def.w, y * def.d]) });
-  return out.filter((o) => o.open || Math.abs(area(o.pts)) > 0.5).map(({ z: _z, ...o }) => o);
+  const drawn = out.filter((o) => o.open || Math.abs(area(o.pts)) > 0.5).map(({ z: _z, ...o }) => o);
+  return /\bfoliage\b/.test(def.tags ?? "") ? [...drawn, ...branches(def)] : drawn;
 }

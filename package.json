@@ -1,13 +1,15 @@
 {
   "name": "planium",
   "private": true,
-  "version": "0.1.0",
+  "version": "1.0.0",
   "type": "module",
   "scripts": {
-    "dev": "vite",
+    "dev": "node tools/dev.mjs",
+    "test": "node --test test/*.test.ts",
     "typecheck": "tsc --noEmit",
-    "build": "npm run typecheck && vite build",
-    "preview": "vite preview",
+    "build": "npm run typecheck && vite build && npm run build:server",
+    "build:server": "esbuild server/index.ts --bundle --platform=node --format=esm --target=node24 --outfile=dist-server/index.mjs --banner:js=\"import{createRequire}from'node:module';const require=createRequire(import.meta.url);\"",
+    "start": "WEB_DIST=dist node dist-server/index.mjs",
     "hexium": "hexium"
   },
   "dependencies": {
@@ -30,5 +32,8 @@
     "esbuild": "0.25.12",
     "typescript": "5.9.3",
     "vite": "6.4.5"
+  },
+  "engines": {
+    "node": ">=24"
   }
 }

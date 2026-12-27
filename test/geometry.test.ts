@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { emptyFloor, type Floor } from "../shared/plan.ts";
-import { addRoom, addWall, clampOpenings, moveCorners, moveWalls, outsideWalls, removeWalls, setFaceLength, setWallLength, wallLength } from "../src/geometry/edit.ts";
+import { addRoom, fitRoom, addWall, clampOpenings, moveCorners, moveWalls, outsideWalls, removeWalls, setFaceLength, setWallLength, wallLength } from "../src/geometry/edit.ts";
 import { snapItem, snapPoint } from "../src/geometry/snap.ts";
 import { dist, type Pt } from "../src/geometry/vec.ts";
 import { findRooms, shapes } from "../src/geometry/walls.ts";
@@ -130,4 +130,10 @@ test("a cabinet turns its back to the wall and sits flush in the corner", () => 
   assert.deepEqual([corner.x, corner.y], [300, 300]);
   const beside = snapItem(f, { ...base, x: 940, y: 320 }, { tol: 80, grid: 100, back: true, others: [{ x: 300, y: 300, w: 600, d: 600, rot: 0 }] });
   assert.equal(beside.x, 900);
+});
+test("a room drawn against another shares its wall, whichever line it was started from", () => {
+  for (const x of [4000, 4050, 4100]) for (const t of [100, 200]) {
+    const f = addRoom(box(), [4100, 0], [4100, 0].map((v, i) => v + [3000, 3000][i]) as [number, number], t), g = addRoom(box(), ...fitRoom(box(), [x, 0], [7100, 3000], 0), t);
+    for (const r of [f, g]) { assert.equal(r.walls.length, 7); assert.deepEqual(findRooms(r).map((q) => q.area).sort(), [9e6, 12e6]); }
+  }
 });

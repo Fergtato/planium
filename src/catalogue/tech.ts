@@ -1,4 +1,3 @@
-import type { Part } from "../../shared/plan.ts";
 import { box, cone, cyl, dim, glass, hi, item, rod, row, slab, under, type Raw } from "./kit.ts";
 
 /** A flat panel's outside size from its diagonal in inches. */

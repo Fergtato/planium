@@ -1,20 +1,36 @@
 import { useSyncExternalStore } from "react";
 import type { ThemePrefs } from "hexium";
+import type { Units } from "./geometry/units.ts";
 
-/** What this device remembers. Add the app's own settings here. */
+/** What this device remembers. */
 export interface Prefs {
   theme: ThemePrefs;
+  units: Units;
+  /** Snap to the grid, walls and other things. */
+  magnet: boolean;
+  shade: "flat" | "shaded";
+  dims: boolean;
+  roomLabels: boolean;
+  library: boolean;
+  details: boolean;
+  /** Last used, newest first, and starred library items. */
+  recent: string[];
+  stars: string[];
+  wall: number;
+  /** Told where descriptions and pictures go, for this provider. */
+  aiTold: string;
 }
 
 const KEY = "planium.prefs";
 const listeners = new Set<() => void>();
-let prefs: Prefs = { theme: { themeId: "dark" } };
+let prefs: Prefs = { theme: { themeId: "dark" }, units: "mm", magnet: true, shade: "flat", dims: true, roomLabels: true, library: true, details: true, recent: [], stars: [], wall: 100, aiTold: "" };
 try {
   prefs = { ...prefs, ...(JSON.parse(localStorage.getItem(KEY) ?? "{}") as Partial<Prefs>) };
 } catch {
   /* unreadable or unavailable: start from the defaults */
 }
 
+export const getPrefs = () => prefs;
 export function setPrefs(change: Partial<Prefs>): void {
   prefs = { ...prefs, ...change };
   try {

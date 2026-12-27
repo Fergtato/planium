@@ -1,63 +1,44 @@
-import { useEffect, useRef } from "react";
-import { attachSwipeBack, Icon, isLayerOpen, PhoneBar, Sidebar, usePhone, useTheme, type IconName } from "hexium";
+import { lazy, Suspense, useEffect, useRef } from "react";
+import { attachSwipeBack, Icon, isLayerOpen, PhoneBar, Sidebar, usePhone, type IconName } from "hexium";
+import { EditorPage } from "./editor/EditorPage";
 import { Mark } from "./mark";
-import { usePrefs } from "./prefs";
 import { useRouter } from "./router";
-import { Home } from "./views/Home";
+import { Plans } from "./views/Plans";
 import { Settings } from "./views/Settings";
+
+const History = lazy(() => import("./views/History"));
 
 /** The main views, in the sidebar and in the phone's bar. */
 const VIEWS: { id: string; label: string; icon: IconName }[] = [
-  { id: "/", label: "Home", icon: "home" },
+  { id: "/", label: "Plans", icon: "map" },
   { id: "/settings", label: "Settings", icon: "sliders" },
 ];
 
-function View({ path }: { path: string }) {
-  switch (path.split("/")[1]) {
-    case "settings":
-      return <Settings />;
-    default:
-      return <Home />;
-  }
-}
-
 export function App() {
-  const phone = usePhone();
-  const { path, navigate } = useRouter();
-  const main = useRef<HTMLElement>(null);
-  useTheme(usePrefs().theme, "planium.theme");
+  const phone = usePhone(), { path, navigate } = useRouter(), shell = useRef<HTMLDivElement>(null);
+  const [, area, id, sub] = path.split("/"), editing = area === "plan" && !!id && !sub;
 
   // An app opened from the iPhone's Home Screen has no swipe back of its own.
   useEffect(() => {
     const installed = "standalone" in navigator && navigator.standalone === true;
-    if (!phone || !installed || !main.current) return;
-    return attachSwipeBack(main.current, () => ((history.state as { idx?: number } | null)?.idx ?? 0) > 0, isLayerOpen);
-  }, [phone]);
+    if (!phone || !installed || !shell.current || editing) return;
+    return attachSwipeBack(shell.current, () => ((history.state as { idx?: number } | null)?.idx ?? 0) > 0, isLayerOpen);
+  }, [phone, editing]);
 
-  const open = (id: string) => {
-    if (id !== path) navigate(id);
-    else document.querySelector(".cx-canvas")?.scrollTo({ top: 0, behavior: "smooth" });
-  };
-  const current = VIEWS.find((v) => v.id !== "/" && path.startsWith(v.id))?.id ?? "/";
+  if (editing) return <div className="cx-shell pl-editor"><EditorPage key={id} id={id} /></div>;
 
+  const open = (to: string) => { if (to !== path) navigate(to); else document.querySelector(".cx-canvas")?.scrollTo({ top: 0, behavior: "smooth" }); };
+  const current = area === "settings" ? "/settings" : "/";
   return (
-    <div className="cx-shell">
+    <div className="cx-shell" ref={shell}>
       {!phone && (
         <Sidebar
-          title={<span className="brand"><Mark />Planium</span>}
-          active={current}
-          onSelect={open}
-          sections={[{ items: VIEWS.filter((v) => v.id !== "/settings") }]}
-          footer={
-            <button type="button" className="cx-nav" aria-current={current === "/settings" ? "page" : undefined} onClick={() => open("/settings")}>
-              <Icon name="sliders" size={16} />
-              <span className="cx-nav__label">Settings</span>
-            </button>
-          }
+          title={<span className="brand"><Mark />Planium</span>} active={current} onSelect={open} sections={[{ items: VIEWS.slice(0, 1) }]}
+          footer={<button type="button" className="cx-nav" aria-current={current === "/settings" ? "page" : undefined} onClick={() => open("/settings")}><Icon name="sliders" size={16} /><span className="cx-nav__label">Settings</span></button>}
         />
       )}
-      <main className="cx-main" ref={main}>
-        <View path={path} />
+      <main className="cx-main">
+        {area === "settings" ? <Settings /> : area === "plan" && sub === "history" ? <Suspense fallback={null}><History id={id} /></Suspense> : <Plans />}
       </main>
       {phone && <PhoneBar items={VIEWS} active={current} onSelect={open} />}
     </div>

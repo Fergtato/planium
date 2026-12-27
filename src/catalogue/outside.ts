@@ -4,7 +4,7 @@ import { ball, box, cone, cyl, dim, fronts, front, glass, hi, item, legs, rod, r
 /** A round tree: trunk and a crown of overlapping balls. */
 const tree = (id: string, name: string, dia: number, h: number): Raw => item(id, name, dia, dia, h, [
   cyl(0, 0, 0, dia * 0.07, h * 0.55, under), ...row(6, 360, (a, i) => { const t = (a * Math.PI) / 180, r = dia * 0.24, s = dia * 0.5; return ball(Math.cos(t) * r, Math.sin(t) * r, h * (0.34 + (i % 2) * 0.12), s, s, h * 0.4, hi); }), ball(0, 0, h * 0.45, dia, dia, h * 0.55, hi), cyl(0, 0, h - 2, dia * 0.12, 2, dim),
-], { tags: "garden plant" });
+], { tags: "garden plant foliage" });
 const fence = (id: string, name: string, w: number, h: number, slats: number): Raw => item(id, name, w, 100, h, [box(-w / 2 + 50, 0, 0, 100, 100, h), box(w / 2 - 50, 0, 0, 100, 100, h), ...[h * 0.2, h * 0.75].map((z) => box(0, -20, z, w - 200, 40, 70, under)), ...row(slats, w - 200, (x, _i, s) => box(x, 10, 50, s * 0.88, 20, h - 90, hi))], { tags: "garden boundary panel" });
 /** A small building with a pitched roof along its depth. */
 const shed = (id: string, name: string, w: number, d: number, h: number, eaves: number, tags: string, o: Partial<Part> = {}): Raw => item(id, name, w, d, h, [
@@ -13,8 +13,8 @@ const shed = (id: string, name: string, w: number, d: number, h: number, eaves: 
 
 export const outside: Raw[] = [
   tree("tree-small", "Small tree", 2000, 3000), tree("tree-medium", "Tree", 3500, 5500), tree("tree-large", "Large tree", 6000, 9000),
-  item("tree-conifer", "Conifer", 2200, 2200, 5000, [cyl(0, 0, 0, 160, 700, under), cone(0, 0, 500, 2200, 2200, 0.15, hi), cone(0, 0, 1700, 1700, 2000, 0.12, hi), cone(0, 0, 3000, 1150, 2000, 0, hi)], { tags: "garden plant evergreen pine" }),
-  item("bush", "Bush", 1000, 1000, 900, [ball(0, 0, 0, 1000, 1000, 850, hi), ball(-180, 120, 200, 600, 600, 700, hi), ball(200, -100, 150, 560, 560, 700, hi)], { tags: "garden plant shrub" }),
+  item("tree-conifer", "Conifer", 2200, 2200, 5000, [cyl(0, 0, 0, 160, 700, under), cone(0, 0, 500, 2200, 2200, 0.15, hi), cone(0, 0, 1700, 1700, 2000, 0.12, hi), cone(0, 0, 3000, 1150, 2000, 0, hi)], { tags: "garden plant evergreen pine foliage" }),
+  item("bush", "Bush", 1000, 1000, 900, [ball(0, 0, 0, 1000, 1000, 850, hi), ball(-180, 120, 200, 600, 600, 700, hi), ball(200, -100, 150, 560, 560, 700, hi)], { tags: "garden plant shrub foliage" }),
   item("hedge", "Hedge", 2000, 600, 1500, [slab(0, 0, 0, 2000, 600, 1500, 150, hi)], { tags: "garden plant boundary" }),
   item("planter", "Raised planter", 1800, 800, 700, [box(0, 0, 0, 1800, 800, 450), box(0, 0, 449, 1700, 700, 2, dim), ...row(5, 1600, (x, i) => ball(x, (i % 2) * 160 - 80, 400, 320, 320, 300, hi))], { tags: "garden vegetable bed" }),
   fence("fence-panel", "Fence panel", 1900, 1800, 12), fence("fence-low", "Low fence", 1900, 1000, 10),

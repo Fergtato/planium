@@ -1,6 +1,8 @@
-/** Placeholder logo: one isometric block. Replace it, public/favicon.svg and public/icons with your own. */
-export const Mark = ({ size = 22 }: { size?: number }) => (
-  <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="var(--ink-100)" strokeWidth={1.5} strokeLinejoin="round" aria-hidden>
-    <path d="M12 2.5 20.5 7.25v9.5L12 21.5l-8.5-4.75v-9.5z M3.5 7.25 12 12l8.5-4.75 M12 12v9.5" />
+/** The Planium mark, in one colour: the ink. The art is a 1024 box; the viewBox crops to it. */
+const MARK = "M504.500 99.010L158.090 299.010A15 15 0 0 0 150.590 312.000L150.590 712.000A15 15 0 0 0 158.090 724.990L504.500 924.990A15 15 0 0 0 519.500 924.990L865.910 724.990A15 15 0 0 0 873.410 712.000L873.410 312.000A15 15 0 0 0 865.910 299.010L519.500 99.010A15 15 0 0 0 504.500 99.010ZM527.000 828.660L786.236 678.990A15 15 0 0 0 793.736 666.000L793.736 366.660L843.410 337.981L843.410 703.340L527.000 886.019L527.000 828.660ZM275.264 666.000L512.000 529.321L748.736 666.000L512.000 802.679L275.264 666.000ZM260.264 640.019L260.264 366.660L497.000 229.981L497.000 503.340L260.264 640.019ZM504.500 191.010L245.264 340.679L195.590 312.000L512.000 129.321L828.410 312.000L778.736 340.679L519.500 191.010A15 15 0 0 0 504.500 191.010ZM230.264 666.000A15 15 0 0 0 237.764 678.990L497.000 828.660L497.000 886.019L180.590 703.340L180.590 337.981L230.264 366.660L230.264 666.000ZM763.736 366.660L763.736 640.019L527.000 503.340L527.000 229.981L763.736 366.660Z";
+
+export const Mark = ({ size = 24 }: { size?: number }) => (
+  <svg width={size} height={size} viewBox="99 99 826 826" aria-hidden>
+    <path d={MARK} fillRule="evenodd" fill="var(--ink-100)" />
   </svg>
 );

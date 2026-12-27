@@ -1,5 +1,5 @@
 import type { Part } from "../../shared/plan.ts";
-import { box, cone, cyl, dim, fronts, hi, item, legs, rod, row, shape, slab, under, type Raw } from "./kit.ts";
+import { box, cone, cyl, dim, fronts, hi, item, legs, row, shape, slab, under, type Raw } from "./kit.ts";
 
 const standing = (w: number, d = w > 1300 ? 800 : 600): Raw => item(`desk-stand-${w}`, `Standing desk ${w}`, w, d, 740, [slab(0, 0, 715, w, d, 25, 25), ...[-1, 1].flatMap((i) => [box(i * (w / 2 - 230), 0, 0, 80, d - 100, 40, under), box(i * (w / 2 - 230), 0, 40, 70, 90, 675, under)]), box(0, 0, 680, w - 460, 60, 35, under)], { back: true, tops: [740], tags: "sit stand desk office gaming adjustable" });
 /** Five feet and a gas lift, then a seat. */
