@@ -6,7 +6,7 @@ import { itemDefSchema } from "../shared/plan.ts";
 import { parseItemReply, ReplyError } from "../src/ai/reply.ts";
 import type { Config } from "./config.ts";
 import { body, Stop, type Env } from "./plans.ts";
-import { ask, models, type Turn } from "./providers.ts";
+import { ask, models, paint, type Turn } from "./providers.ts";
 
 interface Saved { kind: "anthropic" | "openai" | "gemini"; baseUrl: string; model: string; key: string; everyone: boolean; perHour: number }
 
@@ -22,6 +22,14 @@ const Make = z.object({
   from: itemDefSchema.optional(),
 });
 const MAX_PICTURE = 5 * 1024 * 1024;
+export const SHAPES = ["21:9", "16:9", "3:2", "4:3", "1:1", "3:4", "2:3", "9:16"] as const;
+const Render = z.object({
+  picture: z.object({ type: z.enum(["image/png", "image/jpeg"]), data: z.string().regex(/^[A-Za-z0-9+/]+={0,2}$/) }),
+  shape: z.enum(SHAPES), size: z.enum(["1K", "2K", "4K"]), light: z.enum(["day", "golden", "overcast", "night"]), notes: z.string().trim().max(1000).default(""),
+  /** What kinds of things are there, so they're recognised. */
+  things: z.array(z.string().max(80)).max(80).default([]),
+});
+const LIGHT = { day: "bright natural daylight with soft shadows", golden: "low, warm evening sun", overcast: "soft, even light from an overcast sky", night: "night outside, with the building's own warm lights on" };
 
 const SYSTEM = `You design simple, clean furniture and equipment for a floor planner. You answer with one JSON object and nothing else.
 
@@ -50,46 +58,70 @@ export function aiRoutes(db: DatabaseSync, config: Config, clock: () => number) 
     try { const [iv, tag, x] = t.split(".").map((p) => Buffer.from(p, "base64")), c = createDecipheriv("aes-256-gcm", secret, iv); c.setAuthTag(tag); return Buffer.concat([c.update(x), c.final()]).toString("utf8"); }
     catch { throw new Stop("The saved AI key can't be read any more. An admin can enter it again in Settings.", 502); }
   };
-  const saved = (): Saved | null => { const r = db.prepare("SELECT value FROM settings WHERE key = 'ai'").get() as { value: string } | undefined; return r ? JSON.parse(r.value) : null; };
+  /** Two connections: "ai" designs items, "render" makes pictures. They can be different companies. */
+  type Slot = "ai" | "render";
+  const saved = (slot: Slot): Saved | null => { const r = db.prepare("SELECT value FROM settings WHERE key = ?").get(slot) as { value: string } | undefined; return r ? JSON.parse(r.value) : null; };
   const admin = (c: { get: (k: "admin") => boolean }) => { if (!c.get("admin")) throw new Stop("Only an admin can do that.", 403); };
-  const show = (isAdmin: boolean) => {
-    const s = saved();
+  const show = (slot: Slot, isAdmin: boolean) => {
+    const s = saved(slot);
     return { available: !!s && (isAdmin || s.everyone), ...(s && (isAdmin || s.everyone) ? { host: new URL(s.baseUrl).host, model: s.model } : {}), ...(isAdmin ? { settings: s ? { kind: s.kind, baseUrl: s.baseUrl, model: s.model, everyone: s.everyone, perHour: s.perHour, hasKey: !!s.key } : null } : {}) };
   };
-  /** The key to use: the one just typed, or the saved one if it's going to the same place. */
-  const keyFor = (kind: string, url: string, typed?: string): string => {
+  /** The key to use: the one just typed, or a saved one if it's going to the same place. */
+  const keyFor = (slot: Slot, kind: string, url: string, typed?: string): string => {
     if (typed) return typed;
-    const s = saved();
+    const s = saved(slot);
     if (!s?.key) return "";
     if (s.kind !== kind || new URL(s.baseUrl).origin !== new URL(url).origin) throw new Stop("Enter the key for this address. The saved one belongs to another.");
     return unlock(s.key);
   };
+  /** The connection, if this person may use it and has some left this hour. Counts one. */
+  const use = (slot: Slot, c: { get: { (k: "userId"): string; (k: "admin"): boolean } }): Saved => {
+    const s = saved(slot), uid = c.get("userId"), now = clock(), what = slot === "ai" ? "item" : "render";
+    if (!s) throw new Stop(slot === "ai" ? "AI isn't set up. An admin can connect it in Settings." : "AI pictures aren't set up. An admin can connect them in Settings.");
+    if (!s.everyone && !c.get("admin")) throw new Stop("AI is only on for admins here.", 403);
+    db.prepare("DELETE FROM ai_uses WHERE at < ?").run(now - 86_400_000);
+    if ((db.prepare("SELECT count(*) AS n FROM ai_uses WHERE user_id = ? AND at > ? AND what = ?").get(uid, now - 3_600_000, what) as { n: number }).n >= s.perHour) throw new Stop(`That's ${s.perHour} in an hour, which is the limit here. Try again later.`, 429);
+    db.prepare("INSERT INTO ai_uses (user_id, at, what) VALUES (?, ?, ?)").run(uid, now, what);
+    return s;
+  };
 
-  app.get("/ai", (c) => c.json(show(c.get("admin"))));
-  app.put("/ai", async (c) => {
-    admin(c);
-    const b = await body(c, Settings), key = keyFor(b.kind, b.baseUrl, b.key);
-    if (!key && b.kind !== "openai") throw new Stop("Enter an API key.");
-    db.prepare("INSERT INTO settings (key, value) VALUES ('ai', ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value").run(JSON.stringify({ kind: b.kind, baseUrl: b.baseUrl, model: b.model, key: key ? lock(key) : "", everyone: b.everyone, perHour: b.perHour } satisfies Saved));
-    return c.json(show(true));
-  });
-  app.delete("/ai", (c) => { admin(c); db.prepare("DELETE FROM settings WHERE key = 'ai'").run(); return c.json(show(true)); });
+  for (const [path, slot] of [["/ai", "ai"], ["/ai/render-settings", "render"]] as const) {
+    app.get(path, (c) => c.json(show(slot, c.get("admin"))));
+    app.put(path, async (c) => {
+      admin(c);
+      const b = await body(c, Settings), key = keyFor(slot, b.kind, b.baseUrl, b.key);
+      if (slot === "render" && b.kind !== "gemini") throw new Stop("Pictures need a Gemini image model.");
+      if (!key && b.kind !== "openai") throw new Stop("Enter an API key.");
+      db.prepare("INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value").run(slot, JSON.stringify({ kind: b.kind, baseUrl: b.baseUrl, model: b.model, key: key ? lock(key) : "", everyone: b.everyone, perHour: b.perHour } satisfies Saved));
+      return c.json(show(slot, true));
+    });
+    app.delete(path, (c) => { admin(c); db.prepare("DELETE FROM settings WHERE key = ?").run(slot); return c.json(show(slot, true)); });
+  }
   app.post("/ai/models", async (c) => {
     admin(c);
-    const b = await body(c, Look);
-    return c.json({ models: await models({ kind: b.kind, baseUrl: b.baseUrl, key: keyFor(b.kind, b.baseUrl, b.key) }) });
+    const b = await body(c, Look.extend({ pictures: z.boolean().optional() })), list = await models({ kind: b.kind, baseUrl: b.baseUrl, key: keyFor(b.pictures ? "render" : "ai", b.kind, b.baseUrl, b.key) });
+    return c.json({ models: b.pictures ? list.filter((m) => /image|banana/i.test(m) && !/^imagen/i.test(m)) : list });
+  });
+
+  app.post("/ai/render", async (c) => {
+    const b = await body(c, Render);
+    if ((b.picture.data.length * 3) / 4 > MAX_PICTURE) throw new Stop("That picture is over 5 MB.", 413);
+    const s = use("render", c);
+    const text = [
+      "This picture is a plain 3D view from a floor planning app. Turn it into a photograph of the same place, as if it had been built.",
+      "Keep the camera, the framing and every wall, door, window, opening and object exactly where it is, at the same size and turned the same way. Don't add, remove or move anything, and don't change what anything is. Where a roof, ceiling or wall is cut away, leave it cut away.",
+      "Give everything real materials, textures and lighting, with believable reflections, soft shadows and small imperfections. No words, labels, logos, borders or people.",
+      `The light: ${LIGHT[b.light]}.`,
+      b.things.length ? `Things you may see in it: ${b.things.join(", ")}.` : "", b.notes ? `The person also asks: ${b.notes}` : "",
+    ].filter(Boolean).join("\n\n");
+    return c.json(await paint({ kind: s.kind, baseUrl: s.baseUrl, model: s.model, key: unlock(s.key) }, text, b.picture, b));
   });
 
   app.post("/ai/item", async (c) => {
-    const s = saved(), uid = c.get("userId"), now = clock();
-    if (!s) throw new Stop("AI isn't set up. An admin can connect it in Settings.");
-    if (!s.everyone && !c.get("admin")) throw new Stop("AI is only on for admins here.", 403);
     const b = await body(c, Make);
     if (!b.text && !b.pictures.length) throw new Stop("Describe it, or add a picture.");
     if (b.pictures.some((p) => (p.data.length * 3) / 4 > MAX_PICTURE)) throw new Stop("Each picture can be up to 5 MB.", 413);
-    db.prepare("DELETE FROM ai_uses WHERE at < ?").run(now - 86_400_000);
-    if ((db.prepare("SELECT count(*) AS n FROM ai_uses WHERE user_id = ? AND at > ?").get(uid, now - 3_600_000) as { n: number }).n >= s.perHour) throw new Stop(`That's ${s.perHour} in an hour, which is the limit here. Try again later.`, 429);
-    db.prepare("INSERT INTO ai_uses (user_id, at) VALUES (?, ?)").run(uid, now);
+    const s = use("ai", c);
 
     const link = { kind: s.kind, baseUrl: s.baseUrl, model: s.model, key: unlock(s.key) };
     const must = [["wide (w)", b.w], ["deep (d)", b.d], ["high (h)", b.h]].filter(([, v]) => v).map(([n, v]) => `${v} mm ${n}`).join(", ");

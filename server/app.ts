@@ -9,6 +9,7 @@ import { aiRoutes } from "./ai.ts";
 import { countUsers, createAuth, migrateAuth } from "./auth.ts";
 import type { Config } from "./config.ts";
 import { openDb } from "./db.ts";
+import { keyRoutes, mcpRoutes } from "./mcp.ts";
 import { planRoutes, Stop, type Env } from "./plans.ts";
 import { headers, httpsOnly, originCheck } from "./security.ts";
 import pkg from "../package.json" with { type: "json" };
@@ -54,14 +55,22 @@ export async function createApp(config: Config, clock: () => number = Date.now) 
   api.use("/items/*", bodyLimit({ maxSize: 256 * 1024 }));
   api.route("/", planRoutes(db, clock));
   api.route("/", aiRoutes(db, config, clock));
+  api.route("/", keyRoutes(db, clock));
   api.all("*", (c) => c.json({ error: "Not found." }, 404));
   app.route("/api", api);
+
+  // For AI agents. A session isn't enough here and a key isn't enough above: each way in has its own.
+  app.use("/mcp", originCheck(config));
+  app.route("/mcp", mcpRoutes(db, clock));
 
   if (config.web) {
     const web = config.web, page = (c: Context) => { c.header("cache-control", "no-cache"); return c.html(readFileSync(join(web, "index.html"), "utf8")); }; // read each time, so an update shows without a restart
     app.use("/assets/*", async (c, next) => { await next(); if (c.res.ok) c.res.headers.set("cache-control", "public, max-age=31536000, immutable"); });
     app.get("/index.html", page);
-    app.get("*", async (c, next) => (c.req.path === "/" ? page(c) : next()), serveStatic({ root: web }));
+    // The models are asked for by what's in them, so a changed one has a new address. They are kept squeezed beside the originals.
+    app.use("/models/*", async (c, next) => { await next(); if (c.res.ok) c.res.headers.set("cache-control", "public, max-age=31536000, immutable"); });
+    app.get("*", async (c, next) => (c.req.path === "/" ? page(c) : next()), serveStatic({ root: web, precompressed: true }));
+    app.get("/models/*", (c) => c.text("Not found", 404));
     app.get("/assets/*", (c) => c.text("Not found", 404)); // never answer a missing script with the page
     app.get("*", page);
   }

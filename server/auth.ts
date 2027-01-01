@@ -59,6 +59,7 @@ export function createAuth(db: DatabaseSync, config: Config) {
           after: async (user) => {
             db.prepare("DELETE FROM plans WHERE user_id = ?").run(user.id);
             db.prepare("DELETE FROM items WHERE user_id = ?").run(user.id);
+            db.prepare("DELETE FROM agent_keys WHERE user_id = ?").run(user.id);
           },
         },
       },

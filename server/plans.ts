@@ -20,7 +20,7 @@ export const MAX_PLANS = 200;
 const AUTO_EVERY = 10 * 60_000;
 const HOUR = 3_600_000, DAY = 24 * HOUR;
 
-interface Row { id: string; user_id: string; name: string; rev: number; created_at: number; updated_at: number; thumb: string | null; doc: string }
+export interface Row { id: string; user_id: string; name: string; rev: number; created_at: number; updated_at: number; thumb: string | null; doc: string; by?: string | null }
 const info = (r: Row): PlanInfo => ({ id: r.id, name: r.name, rev: r.rev, createdAt: r.created_at, updatedAt: r.updated_at, thumb: r.thumb ? JSON.parse(r.thumb) : null });
 const full = (r: Row): PlanFull => ({ ...info(r), doc: JSON.parse(r.doc) });
 
@@ -52,6 +52,17 @@ export function thin(autos: { id: string; at: number }[], now: number): string[]
   return drop;
 }
 
+/** Keeps a plan as it is now. `auto` ones have a name but still thin out with age. */
+export function keepVersion(db: DatabaseSync, r: Row, name: string | null, at: number, auto = false): string {
+  const id = newId();
+  db.prepare("INSERT INTO versions (id, plan_id, at, name, thumb, doc, auto) VALUES (?, ?, ?, ?, ?, ?, ?)").run(id, r.id, at, name, r.thumb, r.doc, auto ? 1 : 0);
+  return id;
+}
+export function thinOut(db: DatabaseSync, plan: string, now: number): void {
+  const autos = db.prepare("SELECT id, at FROM versions WHERE plan_id = ? AND (name IS NULL OR auto = 1)").all(plan) as { id: string; at: number }[], drop = db.prepare("DELETE FROM versions WHERE id = ? AND plan_id = ?");
+  for (const v of thin(autos, now)) drop.run(v, plan);
+}
+
 export function planRoutes(db: DatabaseSync, clock: () => number = Date.now) {
   const app = new Hono<Env>();
   const q = {
@@ -59,9 +70,8 @@ export function planRoutes(db: DatabaseSync, clock: () => number = Date.now) {
     one: db.prepare("SELECT * FROM plans WHERE id = ? AND user_id = ? AND deleted_at IS NULL"),
     count: db.prepare("SELECT count(*) AS n FROM plans WHERE user_id = ? AND deleted_at IS NULL"),
     add: db.prepare("INSERT INTO plans (id, user_id, name, rev, created_at, updated_at, thumb, doc) VALUES (?, ?, ?, 1, ?, ?, ?, ?)"),
-    save: db.prepare("UPDATE plans SET rev = rev + 1, updated_at = ?, thumb = ?, doc = ? WHERE id = ?"),
+    save: db.prepare("UPDATE plans SET rev = rev + 1, updated_at = ?, thumb = ?, doc = ?, by = NULL WHERE id = ?"),
     lastV: db.prepare("SELECT at FROM versions WHERE plan_id = ? ORDER BY at DESC LIMIT 1"),
-    addV: db.prepare("INSERT INTO versions (id, plan_id, at, name, thumb, doc) VALUES (?, ?, ?, ?, ?, ?)"),
     listV: db.prepare("SELECT id, at, name, thumb FROM versions WHERE plan_id = ? ORDER BY at DESC, rowid DESC"),
     oneV: db.prepare("SELECT * FROM versions WHERE id = ? AND plan_id = ?"),
     dropV: db.prepare("DELETE FROM versions WHERE id = ? AND plan_id = ?"),
@@ -75,11 +85,7 @@ export function planRoutes(db: DatabaseSync, clock: () => number = Date.now) {
   const room = (uid: string) => {
     if ((q.count.get(uid) as { n: number }).n >= MAX_PLANS) throw new Stop(`You have ${MAX_PLANS} plans, which is the most there can be. Delete one first.`);
   };
-  const keep = (r: Row, name: string | null, at = clock()) => {
-    const id = newId();
-    q.addV.run(id, r.id, at, name, r.thumb, r.doc);
-    return id;
-  };
+  const keep = (r: Row, name: string | null, at = clock()) => keepVersion(db, r, name, at);
 
   app.get("/plans", (c) => c.json((q.list.all(c.get("userId")) as unknown as Row[]).map(info)));
   app.post("/plans", async (c) => {
@@ -89,6 +95,8 @@ export function planRoutes(db: DatabaseSync, clock: () => number = Date.now) {
     return c.json(full(mine(id, uid)), 201);
   });
   app.get("/plans/:id", (c) => c.json(full(mine(c.req.param("id"), c.get("userId")))));
+  /** Cheap enough to ask every few seconds: has it changed, and was it an agent? */
+  app.get("/plans/:id/rev", (c) => { const r = mine(c.req.param("id"), c.get("userId")); return c.json({ rev: r.rev, by: r.by ?? null }); });
   app.put("/plans/:id", async (c) => {
     const uid = c.get("userId"), b = await body(c, Save);
     return c.json(tx(db, () => {
@@ -97,8 +105,7 @@ export function planRoutes(db: DatabaseSync, clock: () => number = Date.now) {
       const last = (q.lastV.get(r.id) as { at: number } | undefined)?.at ?? r.created_at;
       if (now - last >= AUTO_EVERY) {
         keep(r, null, now);
-        const autos = db.prepare("SELECT id, at FROM versions WHERE plan_id = ? AND name IS NULL").all(r.id) as { id: string; at: number }[];
-        for (const v of thin(autos, now)) q.dropV.run(v, r.id);
+        thinOut(db, r.id, now);
       }
       q.save.run(now, b.thumb ? JSON.stringify(b.thumb) : r.thumb, JSON.stringify(b.doc), r.id);
       return info(mine(r.id, uid));
@@ -148,7 +155,7 @@ export function planRoutes(db: DatabaseSync, clock: () => number = Date.now) {
   });
   app.patch("/plans/:id/versions/:v", async (c) => {
     const r = mine(c.req.param("id"), c.get("userId")), b = await body(c, z.object({ name: Name }));
-    db.prepare("UPDATE versions SET name = ? WHERE id = ? AND plan_id = ?").run(b.name, c.req.param("v"), r.id);
+    db.prepare("UPDATE versions SET name = ?, auto = 0 WHERE id = ? AND plan_id = ?").run(b.name, c.req.param("v"), r.id);
     return c.json({ ok: true });
   });
   app.delete("/plans/:id/versions/:v", (c) => {

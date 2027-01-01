@@ -15,6 +15,14 @@ const STEPS = [
    CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
    CREATE TABLE ai_uses (user_id TEXT NOT NULL, at INTEGER NOT NULL);
    CREATE INDEX ai_uses_user ON ai_uses (user_id, at);`,
+  // Agents: their keys, who last changed a plan, and versions kept for them that can thin out like automatic ones.
+  `CREATE TABLE agent_keys (
+     id TEXT PRIMARY KEY, user_id TEXT NOT NULL, name TEXT NOT NULL, start TEXT NOT NULL, hash TEXT NOT NULL UNIQUE,
+     edit INTEGER NOT NULL, created_at INTEGER NOT NULL, used_at INTEGER);
+   CREATE INDEX agent_keys_user ON agent_keys (user_id);
+   ALTER TABLE plans ADD COLUMN by TEXT;
+   ALTER TABLE versions ADD COLUMN auto INTEGER NOT NULL DEFAULT 0;
+   ALTER TABLE ai_uses ADD COLUMN what TEXT NOT NULL DEFAULT 'item';`,
 ];
 
 export function openDb(file: string): DatabaseSync {

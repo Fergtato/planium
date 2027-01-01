@@ -37,7 +37,7 @@ async function send(url: string, headers: Record<string, string>, key: string, b
     if (res.status === 401 || res.status === 403) throw new Stop(`The AI provider didn't accept the key${more}`, 502);
     if (res.status === 404) throw new Stop(`Nothing at that address, or no model by that name${more}`, 502);
     if (res.status === 429) throw new Stop("The AI provider is busy or out of credit. Try again in a moment.", 429);
-    throw new Stop(`The AI provider answered with an error (${res.status})${more}`, 502);
+    throw new Stop(`The AI provider answered with an error (${res.status})${more}`, 502, { upstream: res.status });
   }
   if (!j) throw new Stop("The AI provider sent something that couldn't be read.", 502);
   return j;
@@ -71,6 +71,22 @@ export async function ask(c: Connection, system: string, turns: Turn[]): Promise
   const one = j.choices?.[0], said = one?.message?.content;
   if (one?.message?.refusal || one?.finish_reason === "content_filter") throw declined();
   return { text: typeof said === "string" ? said : Array.isArray(said) ? said.map((p: any) => p?.text ?? "").join("") : "", cut: one?.finish_reason === "length" };
+}
+
+/** A picture made from a picture. Google's image models only, for now. */
+export async function paint(c: Connection, text: string, from: Picture, o: { shape: string; size: string }): Promise<Picture> {
+  const go = (imageConfig: object) => send(`${base(c.baseUrl)}/models/${encodeURIComponent(c.model.replace(/^models\//, ""))}:generateContent`, { "x-goog-api-key": c.key }, c.key, {
+    contents: [{ role: "user", parts: [{ inlineData: { mimeType: from.type, data: from.data } }, { text }] }],
+    generationConfig: { responseModalities: ["TEXT", "IMAGE"], imageConfig },
+  });
+  let j: any;
+  // Smaller models only make one size and refuse to be asked. Nothing was made, so nothing was charged.
+  try { j = await go({ aspectRatio: o.shape, imageSize: o.size }); } catch (e) { if (!(e instanceof Stop) || (e.extra as { upstream?: number } | undefined)?.upstream !== 400) throw e; j = await go({ aspectRatio: o.shape }); }
+  const one = j.candidates?.[0], got = (one?.content?.parts ?? []).filter((p: any) => !p?.thought && p?.inlineData?.data).at(-1)?.inlineData;
+  if (!got) throw new Stop(j.promptFeedback?.blockReason || /SAFETY|PROHIBITED|RECITATION/.test(String(one?.finishReason)) ? "The AI declined to make this picture. Try other words." : "The AI answered without a picture. Is the chosen model one that makes images?", 502);
+  const type = String(got.mimeType ?? "image/png");
+  if (!["image/png", "image/jpeg", "image/webp"].includes(type) || !/^[A-Za-z0-9+/]+={0,2}$/.test(got.data)) throw new Stop("The AI sent something that isn't a picture.", 502);
+  return { type: type as Picture["type"], data: got.data };
 }
 
 /** The models a provider offers, for the picker. */

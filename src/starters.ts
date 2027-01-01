@@ -100,7 +100,7 @@ function homeWorkshop(): Plan {
   p = put(p, "washer", 7360, 2860, 270);
   p = put(p, "dryer", 7360, 3480, 270);
   p = put(p, "water-heater", 10600, 2850, 0);
-  p = put(p, "inverter", 10700, 3300);
+  p = put(p, "inverter", 10700, 3600);
   p = put(p, "powerwall-3", 10700, 4100);
   // Living and kitchen
   p = put(p, "tv-77", 1350, 4680, 0);
