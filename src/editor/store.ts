@@ -121,6 +121,17 @@ export class Editor {
   undo = () => this.step(this.past, this.future);
   redo = () => this.step(this.future, this.past);
 
+  /** What the 3D view shows, as a picture. `real` takes it in the Realistic look. */
+  picture: (width: number, real: boolean) => Promise<Blob> = () => Promise.reject(new Error("Open the 3D view first."));
+  /** The plan as someone else left it: an agent, or another tab. Undo goes back to before. */
+  take(full: PlanFull): boolean {
+    if (this.dirty || this.state.busy || this.state.draft || this.running || full.rev <= this.state.rev) return false;
+    this.past.push(this.state.plan); this.future = [];
+    this.saved = full.doc;
+    const floor = full.doc.floors.some((f) => f.id === this.state.floor) ? this.state.floor : full.doc.floors[0].id;
+    this.set({ plan: full.doc, rev: full.rev, name: full.name, floor, ...this.counts(), sel: this.state.sel.filter((s) => polyOf(full.doc, floorOf(full.doc, floor), s)), saving: "saved", error: "" });
+    return true;
+  }
   /** What opens on something: the 3D view knows, as it has the models. */
   partsOf: (s: Sel) => string[] = () => [];
   /** Opens what's shut, or shuts it if all of it is open. */

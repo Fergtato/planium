@@ -6,6 +6,7 @@ import { backUp, openFile } from "../files";
 import { Page } from "../Page";
 import { setPrefs, usePrefs } from "../prefs";
 import { Account } from "../settings/Account";
+import { Agents } from "../settings/Agents";
 import { Ai } from "../settings/Ai";
 import { People } from "../settings/People";
 import { toast } from "../toast";
@@ -22,6 +23,7 @@ export function Settings() {
       </SettingsGroup>
       <ThemeSettings prefs={theme} onChange={(theme) => setPrefs({ theme })} />
       <Account />
+      <Agents />
       {me?.admin && <People />}
       {me?.admin && <Ai />}
       <Data />

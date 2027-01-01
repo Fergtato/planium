@@ -671,14 +671,16 @@ export class World {
     if (!this.mats.face.clippingPlanes) cutBy(this.mats, [this.plane]);
   }
   /** The view as a picture, at a chosen width, without the marks round what's selected. */
-  async picture(width: number, type = "image/png"): Promise<Blob> {
-    const k = width / this.w, was = this.gl.getPixelRatio();
+  async picture(width: number, type = "image/png", look: Look = this.look): Promise<Blob> {
+    const k = width / this.w, was = this.gl.getPixelRatio(), mine = this.look;
+    if (look !== mine) { this.dress(look); this.slice(); for (let i = 0; i < 60 && this.settle(0.05); i++); }
     this.marks.visible = this.ghost.visible = false;
     this.gl.setPixelRatio(k); this.gl.setSize(this.w, this.h, false);
     this.gl.render(this.scene, this.cam);
     const blob = await new Promise<Blob | null>((done) => this.gl.domElement.toBlob(done, type, 0.92));
     this.marks.visible = this.ghost.visible = true;
     this.gl.setPixelRatio(was); this.gl.setSize(this.w, this.h, false);
+    if (look !== mine) this.dress(mine);
     this.wake();
     if (!blob) throw new Error("The picture couldn't be made.");
     return blob;

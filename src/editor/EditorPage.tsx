@@ -21,6 +21,7 @@ import { Cameras, CutBar, Floors, Options, Tools, View3dOptions, Zoom } from "./
 const load3d = () => import("../three/View3d");
 const View3d = lazy(load3d);
 const Maker = lazy(() => import("../ai/Maker"));
+const Photo = lazy(() => import("../ai/Photo"));
 const ExportDialog = lazy(() => import("../export/ExportDialog"));
 
 export function EditorPage({ id }: { id: string }) {
@@ -62,7 +63,7 @@ function Workspace({ reload }: { reload: () => void }) {
   const ed = useEditor(), phone = usePhone(), { navigate } = useRouter(), dialog = useDialog(), { shade, library, details, magnet, dims } = usePrefs();
   const mode = useEd((s) => s.mode), name = useEd((s) => s.name), undo = useEd((s) => s.undo), redo = useEd((s) => s.redo), sel = useEd((s) => s.sel.length), roofs = useEd((s) => s.roofs), hasRoofs = useEd((s) => s.plan.roofs.length > 0);
   const items = useLoad((signal) => api<ItemDef[]>("/items", { signal }), []), ai = useLoad((signal) => api<{ available: boolean }>("/ai", { signal }), []);
-  const [make, setMake] = useState<{ edit?: ItemDef } | null>(null), [naming, setNaming] = useState(false), [sheet, setSheet] = useState<"library" | "details" | null>(null), [exporting, setExporting] = useState(false), [narrow, setNarrow] = useState(() => innerWidth < 1100);
+  const [make, setMake] = useState<{ edit?: ItemDef } | null>(null), [naming, setNaming] = useState(false), [sheet, setSheet] = useState<"library" | "details" | null>(null), [exporting, setExporting] = useState(false), [photo, setPhoto] = useState(false), [narrow, setNarrow] = useState(() => innerWidth < 1100);
   const more = usePopover<HTMLButtonElement>();
 
   useEffect(() => { ed.open(); const f = () => setNarrow(innerWidth < 1100); addEventListener("resize", f); return () => removeEventListener("resize", f); }, [ed]);
@@ -73,6 +74,21 @@ function Workspace({ reload }: { reload: () => void }) {
     addEventListener("keydown", key); addEventListener("beforeunload", leave); document.addEventListener("visibilitychange", hide);
     return () => { removeEventListener("keydown", key); removeEventListener("beforeunload", leave); document.removeEventListener("visibilitychange", hide); };
   }, [ed, phone]);
+  // An agent may be working on this plan: what it does shows up here within a few seconds.
+  useEffect(() => {
+    let stop = false, timer: ReturnType<typeof setTimeout>;
+    const look = async () => {
+      try {
+        if (document.visibilityState === "visible" && !ed.dirty) {
+          const r = await api<{ rev: number; by: string | null }>(`/plans/${ed.state.id}/rev`);
+          if (!stop && r.rev > ed.state.rev && !ed.dirty && ed.take(await api<PlanFull>(`/plans/${ed.state.id}`))) toast(`${r.by ?? "Another tab or device"} changed this plan.`, { action: { label: "Undo", run: ed.undo } });
+        }
+      } catch { /* away for a moment: the next look will tell */ }
+      if (!stop) timer = setTimeout(() => void look(), 4000);
+    };
+    timer = setTimeout(() => void look(), 4000);
+    return () => { stop = true; clearTimeout(timer); };
+  }, [ed]);
   // The 3D code waits until the drawing is up, so the first switch is quick.
   useEffect(() => { const t = setTimeout(() => void load3d(), 2500); return () => clearTimeout(t); }, []);
 
@@ -133,6 +149,7 @@ function Workspace({ reload }: { reload: () => void }) {
               <MenuItem checked={magnet} hint="Alt" onClick={() => setPrefs({ magnet: !magnet })}>Snap into place</MenuItem>
             </Menu>
             {hasRoofs && mode === "2d" && roofs && <button type="button" className="pl-floorbtn cx-floating" onClick={() => ed.set({ roofs: false, sel: [] })}><ToolIcon name="roof" size={16} />Hide roofs</button>}
+            {mode === "3d" && <button type="button" className="pl-floorbtn cx-floating" aria-label="Picture of this view" title="Picture of this view" onClick={() => setPhoto(true)}><ToolIcon name="camera" size={16} /></button>}
             {mode === "3d" && <View3dOptions phone={phone} />}
             <Floors />
             {!phone && <Zoom />}
@@ -146,6 +163,7 @@ function Workspace({ reload }: { reload: () => void }) {
     {phone && <Modal open={sheet === "details"} onClose={() => setSheet(null)} title="Details" size="sm"><Inspector /></Modal>}
     <Suspense fallback={null}>
       {make && <Maker edit={make.edit} onClose={() => setMake(null)} onSaved={(d, place) => { items.reload(); setMake(null); setSheet(null); if (place) { if (phone || ed.state.mode === "3d") { const { cx, cy } = ed.state.view; ed.set({ sel: [] }); void import("./stage-tools.ts").then((m) => m.placeItem(ed, d, { x: Math.round(cx), y: Math.round(cy), rot: 0 })); } else ed.place(d); } }} />}
+      {photo && <Photo name={name} onClose={() => setPhoto(false)} />}
       {exporting && <ExportDialog plan={ed.state.plan} floor={ed.floor.id} name={name} onClose={() => setExporting(false)} onFile={() => savePlanFile(name, ed.state.plan)} />}
     </Suspense>
   </>;
@@ -176,5 +194,5 @@ function Conflict({ reload }: { reload: () => void }) {
   const copy = async () => {
     try { const p = await api<PlanInfo>("/plans", { json: { name: `${ed.state.name} (copy)`.slice(0, 100), doc: ed.state.plan, thumb: thumbOf(ed.state.plan) } }); forget(ed.state.id); navigate(`/plan/${p.id}`, { replace: true }); } catch (e) { toast(message(e), { icon: "info" }); }
   };
-  return <div className="pl-conflict cx-floating" role="alert"><p>This plan was changed in another tab or on another device. Your changes here aren't saved.</p><Button size="sm" onClick={() => void copy()}>Keep mine as a copy</Button><Button size="sm" variant="ghost" onClick={reload}>Load the other one</Button></div>;
+  return <div className="pl-conflict cx-floating" role="alert"><p>This plan was changed in another tab, on another device or by an agent. Your changes here aren't saved.</p><Button size="sm" onClick={() => void copy()}>Keep mine as a copy</Button><Button size="sm" variant="ghost" onClick={reload}>Load the other one</Button></div>;
 }

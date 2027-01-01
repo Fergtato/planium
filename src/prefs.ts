@@ -21,11 +21,13 @@ export interface Prefs {
   wall: number;
   /** Told where descriptions and pictures go, for this provider. */
   aiTold: string;
+  /** The same, for photos. */
+  photoTold: string;
 }
 
 const KEY = "planium.prefs";
 const listeners = new Set<() => void>();
-let prefs: Prefs = { theme: { themeId: "dark" }, units: "mm", magnet: true, shade: "flat", walk: "mouse", dims: true, roomLabels: true, library: true, details: true, recent: [], stars: [], wall: 100, aiTold: "" };
+let prefs: Prefs = { theme: { themeId: "dark" }, units: "mm", magnet: true, shade: "flat", walk: "mouse", dims: true, roomLabels: true, library: true, details: true, recent: [], stars: [], wall: 100, aiTold: "", photoTold: "" };
 try {
   prefs = { ...prefs, ...(JSON.parse(localStorage.getItem(KEY) ?? "{}") as Partial<Prefs>) };
 } catch {

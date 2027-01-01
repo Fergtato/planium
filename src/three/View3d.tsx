@@ -53,6 +53,7 @@ export default function View3d() {
       if (part !== nearNow.current) { nearNow.current = part; setNear(part); }
     };
     ed.partsOf = (x) => { if (x.kind === "opening") { const o = ed.state.plan.floors.flatMap((f) => f.openings).find((q) => q.id === x.id); return o && opens(o.kind) ? [o.id] : []; } return x.kind === "item" ? w.partsOf(x.id) : []; };
+    ed.picture = (width, real) => w.picture(width, "image/png", real ? "real" : undefined);
     w.onPush = (key) => { if (!ed.state.open.has(key)) queueMicrotask(() => ed.toggle([key])); };
     const catchMouse = () => { if (mouseNow.current && document.pointerLockElement !== node) void Promise.resolve(node.requestPointerLock()).catch(() => undefined); };
     const onLock = () => { const on = document.pointerLockElement === node; setLocked(on); if (!on) w.stop(); w.wake(); }, onMouse = (e: MouseEvent) => { 
@@ -125,7 +126,7 @@ export default function View3d() {
     return () => {
       if (document.pointerLockElement === node) document.exitPointerLock();
       document.removeEventListener("pointerlockchange", onLock); document.removeEventListener("mousemove", onMouse);
-      ed.partsOf = () => [];
+      ed.partsOf = () => []; ed.picture = () => Promise.reject(new Error("Open the 3D view first."));
       stop(); watch.disconnect(); w.dispose(); world.current = null;
       removeEventListener("pl:flatten", flatten); removeEventListener("pl:fit", fit); removeEventListener("pl:zoom", zoom); removeEventListener("pl:ghost", ghost); removeEventListener("blur", blur);
       removeEventListener("keydown", key, true); removeEventListener("keyup", key, true);

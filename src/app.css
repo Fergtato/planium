@@ -160,6 +160,10 @@ input.pl-dimedit { width: 84px; border-color: var(--accent); outline: none; }
 .pl-export { display: grid; grid-template-columns: minmax(0, 1fr) 232px; gap: var(--space-5); align-items: start; }
 .pl-export__look { display: grid; place-items: center; height: 380px; padding: var(--space-4); border: 1px solid var(--line-100); border-radius: var(--radius-md); background: var(--bg-000); }
 .pl-export__look img { max-width: 100%; max-height: 346px; border: 1px solid var(--line-200); animation: pl-in var(--dur-2) var(--ease-out) backwards; }
+.pl-photo { position: relative; }
+.pl-photo img { transition: opacity 200ms ease; }
+.pl-photo[data-busy] img { opacity: 0.35; }
+.cx-textarea.pl-copy { min-height: 0; resize: none; word-break: break-all; }
 .pl-export__form { display: grid; gap: var(--space-4); }
 .pl-export__form > div { display: grid; gap: var(--space-2); justify-items: start; }
 .pl-export__form p { margin: 0; color: var(--ink-300); font: var(--text-body-sm); }
