@@ -613,13 +613,15 @@ export class World {
       if (floored(s.plan, f, p)) spots.push((base + groundAt(f, p)) * M);
     }
     const near = spots.filter((h) => h <= now + 0.45);
-    return near.length ? Math.max(...near) : now;
+    return near.length ? Math.max(...near) : spots.length ? Math.min(...spots) : now;
   }
+  private onStair(p: Pt, y: number): boolean { const s = this.state!; return s.plan.floors.some((f) => { const at = (floorBase(s.plan, f.id)) * M; return y > at + 0.05 && f.stairs.some((x) => stairSteps(x, stairRise(s.plan, f, x)).some((t) => inside(p, t.poly) && Math.abs((stairZ(f, x) + t.top) * M + at - y) < 0.02)); }); }
   private step(p: Pose, dx: number, dz: number): Pose {
     const f = this.floorAt(p.y - EYE), here: Pt = [p.x / M, p.z / M], stuck = this.blocked(here, f), ok = (q: Pt) => stuck || !this.blocked(q, f);
     // Sliding along a wall beats stopping dead at it.
     const q = ([[dx, dz], [dx, 0], [0, dz]] as Pt[]).map((d): Pt => [here[0] + d[0] / M, here[1] + d[1] / M]).find(ok) ?? here, y = this.heightAt(q, p.y - EYE);
-    // Never through the ceiling of a low room.
+    // Never through the ceiling of a low room. A stair goes up through a hole in it, so there you stay upright.
+    if (this.onStair(q, y)) return { ...p, x: q[0] * M, z: q[1] * M, y: y + EYE };
     return { ...p, x: q[0] * M, z: q[1] * M, y: y + Math.min(EYE, Math.max(0.9, (ceilingAt(f, q) * M + floorBase(this.state!.plan, f.id) * M) - y - 0.12)) };
   }
 

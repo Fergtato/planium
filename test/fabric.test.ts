@@ -25,6 +25,8 @@ test("handrails follow every kind of stair", () => {
     const r = stairRails({ ...stair, kind, mirror, w: kind === "spiral" ? 1800 : 900 }, 3000), z = r.flatMap((s) => s.faces.flat().map((p) => p[2]));
     assert.ok(r.length > 10 && z.every(Number.isFinite), kind);
     assert.ok(Math.max(...z) > 3600 && Math.max(...z) < 4100, `${kind} tops out at ${Math.max(...z)}`);
+    // And starts at the bottom: the first rail is a hand's height above the first step.
+    assert.ok(Math.max(...r[0].faces.flat().map((p) => p[2])) < 1500, `${kind} starts at ${Math.max(...r[0].faces.flat().map((p) => p[2]))}`);
   }
 });
 test("a tall room's ceiling is its own, and a room under a hole has none", () => {

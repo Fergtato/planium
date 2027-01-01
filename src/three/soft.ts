@@ -10,7 +10,10 @@ import type { LineBasicMaterial, ShaderMaterial } from "three";
 const SAME = `
   {
     mat4 toScreen = projectionMatrix * modelViewMatrix;
-    vec4 e0 = toScreen * vec4(END0, 1.0), e1 = toScreen * vec4(END1, 1.0), f0 = toScreen * vec4(sideA, 1.0), f1 = toScreen * vec4(sideB, 1.0);
+    // Both ends must do exactly the same sum. Measured each from itself, rounding could hide one end and not the other, and the line shot off the screen.
+    vec3 m = END0, n = END1;
+    if (m.x > n.x || (m.x == n.x && (m.y > n.y || (m.y == n.y && m.z > n.z)))) { vec3 t = m; m = n; n = t; }
+    vec4 e0 = toScreen * vec4(m, 1.0), e1 = toScreen * vec4(n, 1.0), f0 = toScreen * vec4(sideA, 1.0), f1 = toScreen * vec4(sideB, 1.0);
     vec2 o = e0.xy / e0.w, along = e1.xy / e1.w - o, p = f0.xy / f0.w - o, q = f1.xy / f1.w - o;
     if ((along.x * p.y - along.y * p.x) * (along.x * q.y - along.y * q.x) < 0.0) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
   }`;

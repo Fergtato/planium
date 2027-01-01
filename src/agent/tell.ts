@@ -29,6 +29,8 @@ export function tell(plan: Plan, only?: Floor) {
 
 /** Whether two convex outlines share more than a sliver. */
 function meets(a: Pt[], b: Pt[], slack = 5): boolean {
+  // Most things are nowhere near each other, and this settles those quickly.
+  for (const k of [0, 1] as const) if (Math.max(a[0][k], a[1][k], a[2][k], a[3][k]) < Math.min(b[0][k], b[1][k], b[2][k], b[3][k]) || Math.max(b[0][k], b[1][k], b[2][k], b[3][k]) < Math.min(a[0][k], a[1][k], a[2][k], a[3][k])) return false;
   for (const poly of [a, b]) for (let i = 0; i < poly.length; i++) {
     const u = unit(sub(poly[(i + 1) % poly.length], poly[i])), n: Pt = [-u[1], u[0]], sa = a.map((p) => dot(p, n)), sb = b.map((p) => dot(p, n));
     if (Math.min(Math.max(...sa), Math.max(...sb)) - Math.max(Math.min(...sa), Math.min(...sb)) < slack) return false;

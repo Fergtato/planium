@@ -274,7 +274,7 @@ export default function View3d() {
       <div ref={tags} className="pl-tags">{rooms.map((r) => <span key={r.key} className="pl-tag"><b>{r.name}</b><i /></span>)}</div>
       {tip && <div className="pl-tip" style={{ left: tip.at[0] + 16, top: tip.at[1] + 16 }}>{tip.text}</div>}
       {camera === "walk" && locked && <div className={`pl-aim${near ? " is-near" : ""}`} aria-hidden><i />{near && <span className="cx-floating">{open.has(near) ? "Shut" : "Open"}<Kbd>E</Kbd></span>}</div>}
-      {camera === "walk" && <div className="pl-options cx-floating">{phone ? <span className="pl-hint">Tap the floor to go there, or a door to open it. Drag to look round.</span> : <><span className="pl-hint"><Kbd>W</Kbd><Kbd>A</Kbd><Kbd>S</Kbd><Kbd>D</Kbd>walk</span><span className="pl-hint"><Kbd>Shift</Kbd>faster</span>{mouse ? <span className="pl-hint">{locked ? "Click to open things" : "Click the view to look round with the mouse"}</span> : <span className="pl-hint">Drag to look, click the floor to go there</span>}<span className="pl-hint"><Kbd>Esc</Kbd>{locked ? "free the mouse" : "leave"}</span></>}</div>}
+      {camera === "walk" && <div className="pl-options pl-walkbar cx-floating">{phone ? <span className="pl-hint">Tap the floor to go there, or a door to open it. Drag to look round.</span> : <><span className="pl-hint"><Kbd>W</Kbd><Kbd>A</Kbd><Kbd>S</Kbd><Kbd>D</Kbd>walk</span><span className="pl-hint"><Kbd>Shift</Kbd>faster</span>{mouse ? <span className="pl-hint">{locked ? "Click to open things" : "Click the view to look round with the mouse"}</span> : <span className="pl-hint">Drag to look, click the floor to go there</span>}<span className="pl-hint"><Kbd>Esc</Kbd>{locked ? "free the mouse" : "leave"}</span></>}</div>}
     </div>
   );
 }

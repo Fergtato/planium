@@ -88,9 +88,12 @@ export function stairRails(s: Stair, rise: number): Solid[] {
   };
   for (const k of spiral ? [1] : [1, -1]) {
     const path = line(k), pts: V3[] = [];
-    path.forEach((a, i) => { const b = path[i + 1]; if (!b) return; const n = Math.max(1, Math.round(dist(a, b) / 125)); for (let j = i ? 1 : 0; j <= n; j++) { const p = add(a, sub(b, a), j / n), on = steps.filter((x) => inside(p, x.poly)).at(-1); if (on) pts.push([p[0], p[1], on.top]); } });
-    // The rail runs smoothly: a straight line through the steps it passes.
-    const smooth = pts.map((p, i): V3 => { const near = pts.slice(Math.max(0, i - 2), i + 3); return [p[0], p[1], near.reduce((z, q) => z + q[2], 0) / near.length]; });
+    path.forEach((a, i) => { const b = path[i + 1]; if (!b) return; const n = Math.max(1, Math.round(dist(a, b) / 125)); for (let j = i ? 1 : 0; j <= n; j++) { const p = add(a, sub(b, a), j / n), on = spiral ? steps[Math.min(steps.length - 1, Math.floor(((i + j / n) / 48) * steps.length))] : steps.filter((x) => inside(p, x.poly)).at(-1); if (on) pts.push([p[0], p[1], on.top]); } });
+    // The rail runs straight through the middle of each step, and level along a landing.
+    const marks: [number, number][] = [];
+    for (let i = 0; i < pts.length;) { let j = i; while (pts[j + 1]?.[2] === pts[i][2]) j++; if (j - i >= 4) marks.push([i, pts[i][2]], [j, pts[i][2]]); else marks.push([(i + j) / 2, pts[i][2]]); i = j + 1; }
+    const level = (i: number) => { if (marks.length < 2) return marks[0][1]; const n = Math.max(1, Math.min(marks.length - 1, marks.findIndex((m) => m[0] >= i) < 0 ? marks.length - 1 : marks.findIndex((m) => m[0] >= i))), [a, b] = [marks[n - 1], marks[n]]; return a[1] + ((b[1] - a[1]) * (i - a[0])) / (b[0] - a[0]); };
+    const smooth = pts.map((p, i): V3 => [p[0], p[1], level(i)]);
     smooth.forEach((p, i) => { const q = smooth[i + 1]; if (q) out.push(bar([p[0], p[1], p[2] + 950], [q[0], q[1], q[2] + 950], 45, 35)); out.push(bar([p[0], p[1], pts[i][2] - 5], [p[0], p[1], p[2] + 940], i % 8 ? 14 : 36)); });
   }
   return out;
