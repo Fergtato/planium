@@ -113,7 +113,7 @@ function homeWorkshop(): Plan {
   p = put(p, "kitchen-island", 5850, 6100, 90);
   p = put(p, "dining-6", 5700, 8150, 0);
   p = put(p, "coat-rack", 9500, 4860, 0);
-  p = put(p, "plant-large", 600, 8500, 0);
+  p = put(p, "plant-large", 3700, 5100, 0);
   // Workshop
   p = put(p, "bench-drawers", 12100, 370, 0);
   p = put(p, "pegboard", 12100, 40, 0);
