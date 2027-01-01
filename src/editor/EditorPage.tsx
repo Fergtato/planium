@@ -16,7 +16,7 @@ import { actions, onKey } from "./keys.ts";
 import { Library } from "./Library";
 import { fitView, Stage } from "./Stage";
 import { Editor, EditorContext, forget, unsaved, useEd, useEditor } from "./store.ts";
-import { Cameras, Floors, Options, Tools, View3dOptions, Zoom } from "./Toolbar";
+import { Cameras, CutBar, Floors, Options, Tools, View3dOptions, Zoom } from "./Toolbar";
 
 const load3d = () => import("../three/View3d");
 const View3d = lazy(load3d);
@@ -120,6 +120,7 @@ function Workspace({ reload }: { reload: () => void }) {
         <div className="pl-view">
           {mode === "2d" ? <Stage /> : <Suspense fallback={<><Stage /><div className="pl-wait is-over"><Spinner size={20} /></div></>}><View3d /></Suspense>}
           {!phone && (mode === "2d" ? <><Tools /><Options /></> : <Cameras />)}
+          {mode === "3d" && <CutBar />}
           <Conflict reload={reload} />
           <div className="pl-corner is-left"><Saved /></div>
           <div className="pl-corner is-right">

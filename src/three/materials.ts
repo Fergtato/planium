@@ -32,5 +32,5 @@ export const MATERIALS: Record<string, Material> = {
   // The building.
   wall: m(0xe9e6e0, 0.92, 0, "plaster", 0.5), slab: m(0xa5a39e, 0.9, 0, "concrete", 0.4), frame: m(0xf0efec, 0.5, 0, "plain", 0.9), door: m(0xe6e3dc, 0.55, 0, "plain", 0.8), tread: m(0xb98d5c, 0.6, 0, "wood", 0.7), roof: m(0x4b4e52, 0.85, 0, "roof", 0.4),
   floor_wood: m(0xb58a58, 0.5, 0, "planks", 0.5), floor_concrete: m(0xa09e99, 0.7, 0, "concrete", 0.5), floor_tile: m(0xd5d2cb, 0.3, 0, "tiles", 0.6), floor_carpet: m(0x8d8a86, 1, 0, "carpet", 0.5), floor_epoxy: m(0x7f8588, 0.22, 0, "plain", 0.5),
-  drive: m(0x55565a, 0.95, 0, "gravel", 0.3), gravel: m(0xa39c8f, 1, 0, "gravel", 0.5), patio: m(0xbdb5a7, 0.85, 0, "tiles", 0.6), grass: m(0x5f7f3f, 1, 0, "grass", 0.4), planting: m(0x46603a, 1, 0, "foliage", 0.3), decking: m(0x9c7a55, 0.8, 0, "planks", 0.5), ground: m(0x77875c, 1, 0, "grass", 0.2),
+  drive: m(0x55565a, 0.95, 0, "gravel", 0.3), gravel: m(0xa39c8f, 1, 0, "gravel", 0.5), patio: m(0xbdb5a7, 0.85, 0, "tiles", 0.6), grass: m(0x5f7f3f, 1, 0, "grass", 0.4), planting: m(0x46603a, 1, 0, "foliage", 0.3), decking: m(0x9c7a55, 0.8, 0, "planks", 0.5), ground: m(0x64774a, 1, 0, "grass", 0.25),
 };

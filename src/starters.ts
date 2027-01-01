@@ -1,4 +1,4 @@
-import { emptyPlan, newId, type Floor, type OpeningKind, type Plan } from "../shared/plan.ts";
+import { emptyPlan, newId, type Finish, type Floor, type OpeningKind, type Plan } from "../shared/plan.ts";
 import { lookUp } from "./catalogue/index.ts";
 import { addItem, newItem, onFloor } from "./editor/ops.ts";
 import { addRoom, addWall, clampOpenings } from "./geometry/edit.ts";
@@ -21,7 +21,7 @@ function put(p: Plan, id: string, x: number, y: number, rot?: number): Plan {
   const f = p.floors[0], s = rot === undefined ? snapItem(f, { x, y, rot: 0, w: def.w, d: def.d }, { tol: 400, grid: 10, back: true, mount: def.on === "wall" }) : { x, y, rot };
   return addItem(p, f.id, def, newItem(def, s.x, s.y, s.rot));
 }
-const name = (f: Floor, x: number, y: number, text: string): Floor => ({ ...f, rooms: [...f.rooms, { id: newId(), x, y, name: text }] });
+const name = (f: Floor, x: number, y: number, text: string, finish?: Finish): Floor => ({ ...f, rooms: [...f.rooms, { id: newId(), x, y, name: text, ...(finish ? { finish } : {}) }] });
 const tall = (p: Plan, h: number) => onFloor(p, "", (f) => ({ ...f, height: h }));
 
 function garage(): Plan {
@@ -77,7 +77,7 @@ function homeWorkshop(): Plan {
     g = door(g, [13300, -150], "strip", { w: 3600 });
     g = door(g, [18200, -150], "strip", { w: 2000 });
     g = door(g, [20150, 5500], "strip", { w: 2000 });
-    for (const [x, y, n] of [[3900, 6900, "Living and kitchen"], [1800, 2400, "Bedroom"], [5300, 2400, "Office"], [9000, 1200, "Bathroom"], [9700, 3600, "Utility"], [9600, 6500, "Hall"], [13500, 6000, "Workshop"], [18200, 1700, "Print and server room"]] as const) g = name(g, x, y, n);
+    for (const [x, y, n, floor] of [[3900, 6900, "Living and kitchen", "wood"], [1800, 2400, "Bedroom", "carpet"], [5300, 2400, "Office", "wood"], [9000, 1200, "Bathroom", "tile"], [9700, 3600, "Utility", "tile"], [9600, 6500, "Hall", "wood"], [13500, 6000, "Workshop", "epoxy"], [18200, 1700, "Print and server room", "epoxy"]] as const) g = name(g, x, y, n, floor);
     return g;
   });
   // Bedroom
@@ -103,11 +103,11 @@ function homeWorkshop(): Plan {
   p = put(p, "inverter", 10700, 3300);
   p = put(p, "powerwall-3", 10700, 4100);
   // Living and kitchen
-  p = put(p, "tv-77", 2300, 4680, 0);
-  p = put(p, "tv-unit", 2300, 4860, 0);
-  p = put(p, "sofa-3", 2300, 7700, 180);
-  p = put(p, "coffee-table", 2300, 6400, 0);
-  p = put(p, "rug", 2300, 6500, 0);
+  p = put(p, "tv-77", 1350, 4680, 0);
+  p = put(p, "tv-unit", 1350, 4860, 0);
+  p = put(p, "sofa-3", 1500, 7700, 180);
+  p = put(p, "coffee-table", 1500, 6400, 0);
+  p = put(p, "rug", 1500, 6500, 0);
   p = put(p, "fridge-american", 7480, 5120, 90);
   for (const [id, y] of [["kitchen-drawers", 5980], ["kitchen-sink", 6900]] as const) p = put(p, id, 7640, y, 90);
   p = put(p, "kitchen-island", 5850, 6100, 90);

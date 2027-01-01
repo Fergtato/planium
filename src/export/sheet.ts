@@ -3,12 +3,13 @@ import { defOf } from "../catalogue/index.ts";
 import { symbol } from "../catalogue/symbol.ts";
 import { flatten, zOf } from "../editor/ops.ts";
 import { outerDims } from "../geometry/dims.ts";
+import { hostFloor, railRuns, roomLevel, stairRise, stairsInto } from "../geometry/levels.ts";
 import { openingArt } from "../geometry/openings.ts";
 import { roofLines } from "../geometry/roof.ts";
 import { stairOpening, stairSteps, stairWalk } from "../geometry/stairs.ts";
 import { fmt, fmtArea, type Units } from "../geometry/units.ts";
 import { add, bounds, turn, unit, sub, type Pt } from "../geometry/vec.ts";
-import { shapes } from "../geometry/walls.ts";
+import { shapes, type Room } from "../geometry/walls.ts";
 import { extent } from "../thumb.ts";
 
 /*
@@ -37,14 +38,21 @@ export function drawSheet(plan: Plan, floorId: string, o: SheetOptions): Sheet {
   const tries = (o.paper === "auto" ? [...PAPERS] : [o.paper]).flatMap((p) => [{ p, s: SIZE[p] }, { p, s: [SIZE[p][1], SIZE[p][0]] as [number, number] }]);
   const pick = tries.find((t) => holds(t.s)), { p: paper, s: [W, H] } = pick ?? tries[need[0] >= need[1] ? tries.length - 2 : tries.length - 1];
   const mid: Pt = [W / 2, EDGE + (H - EDGE * 2 - FOOT) / 2], at = (p: Pt): Pt => [mid[0] + (p[0] - b[0] - b[2] / 2) * k, mid[1] + (p[1] - b[1] - b[3] / 2) * k];
+  const sizeNote = (r: Room) => `${fmtArea(r.area, o.units)}${roomLevel(r) ? ` · ${roomLevel(r) > 0 ? "+" : ""}${fmt(roomLevel(r), o.units, true)}` : ""}`;
   const ops: Op[] = [], path = (pts: Pt[], x: Omit<Extract<Op, { k: "path" }>, "k" | "pts">) => { if (pts.length > 1) ops.push({ k: "path", pts: pts.map(at), ...x }); };
   const text = (p: Pt, t: string, size: number, ink: Ink, x: { align?: "left" | "middle" | "right"; rot?: number } = {}) => ops.push({ k: "text", at: p, text: t, size, ink, align: "middle", ...x });
 
   if (first) for (const a of plan.areas) path(a.pts, { close: true, fill: 0.03, line: 0.35, w: 0.13 });
   for (const r of s.rooms) path(r.poly, { close: true, fill: 0 });
 
-  const below = plan.floors[plan.floors.indexOf(f) - 1];
-  for (const [list, rise, up] of [[below?.stairs ?? [], (below?.height ?? 0) + 300, true], [f.stairs, f.height + 300, false]] as const) for (const x of list) {
+  for (const [pts, hole] of [...(f.decks ?? []).map((d) => [d.pts as Pt[], d.kind === "void"] as const), ...(first ? [] : s.rooms.filter((r) => r.info?.open).map((r) => [r.poly, true] as const))]) {
+    path(pts, { close: true, line: 0.8, w: 0.18, ...(hole ? {} : { fill: 0.02 }) });
+    if (hole && pts.length === 4) { path([pts[0], pts[2]], { line: 0.5, w: 0.13 }); path([pts[1], pts[3]], { line: 0.5, w: 0.13 }); }
+  }
+  for (const d of f.decks ?? []) for (const r of railRuns(plan, f, d)) path(r, { line: 1, w: 0.35 });
+  for (const g of plan.floors) if (g.mezz && g !== f && hostFloor(plan, g) === f) for (const d of g.decks ?? []) if (d.kind === "deck") path(d.pts, { close: true, line: 0.6, w: 0.18, dash: [3, 1.5] });
+  for (const [x, from, up] of [...stairsInto(plan, f).map((q) => [q.s, q.from, true] as const), ...f.stairs.map((q) => [q, f, false] as const)]) {
+    const rise = stairRise(plan, from, x);
     if (!up) for (const q of stairSteps(x, rise)) path(q.poly, { close: true, line: 0.6, w: 0.13 });
     path(stairOpening(x), { close: true, line: 0.8, w: 0.18, ...(up ? { dash: [1.5, 1] as [number, number] } : {}) });
     const walk = stairWalk(x), end = walk[walk.length - 1], u = unit(sub(end, walk[walk.length - 2])), v: Pt = [-u[1], u[0]];
@@ -74,10 +82,10 @@ export function drawSheet(plan: Plan, floorId: string, o: SheetOptions): Sheet {
   if (o.names) for (const r of s.rooms) {
     // A name that won't fit its room is made smaller, down to what can still be read.
     const c = at(r.at), across = (bounds(r.poly)![2] * k) * 0.92, size = Math.min(3, Math.max(1.6, (across / Math.max(1, textWidth(r.name || "", 1)))));
-    const lines = [r.name, across > 8 ? fmtArea(r.area, o.units) : ""], wide = Math.max(textWidth(lines[0], size), textWidth(lines[1], 2.2)) / 2 + 0.6;
+    const lines = [r.name, across > 8 ? sizeNote(r) : ""], wide = Math.max(textWidth(lines[0], size), textWidth(lines[1], 2.2)) / 2 + 0.6;
     if (r.name || lines[1]) { const y0 = c[1] - size * 0.95, y1 = c[1] + (r.name && lines[1] ? size * 1.5 : size * 0.4); ops.push({ k: "path", pts: [[c[0] - wide, y0], [c[0] + wide, y0], [c[0] + wide, y1], [c[0] - wide, y1]], close: true, fill: 0 }); }
     if (r.name) text([c[0], c[1]], r.name, size, 1);
-    if (across > 8) text([c[0], c[1] + (r.name ? size * 1.15 : 0)], fmtArea(r.area, o.units), Math.min(2.2, size), 0.6);
+    if (across > 8) text([c[0], c[1] + (r.name ? size * 1.15 : 0)], sizeNote(r), Math.min(2.2, size), 0.6);
   }
   for (const l of f.labels) text(at([l.x, l.y]), l.text, Math.max(1.8, Math.min(12, (l.size ?? 200) * k)), 0.9);
 

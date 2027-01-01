@@ -4,7 +4,7 @@ import { snapPoint, type Guide, type SnapOpts } from "../geometry/snap.ts";
 import { MAX_RISE, stairSize } from "../geometry/stairs.ts";
 import { add, clamp, dist, mod, onSegment, round, sub, turn, type Pt } from "../geometry/vec.ts";
 import { shapes } from "../geometry/walls.ts";
-import { floorOf, onFloor, turnSel, type Sel } from "./ops.ts";
+import { floorOf, onFloor, setDecks, turnSel, type Sel } from "./ops.ts";
 
 /** The small squares on what's selected, and what dragging each does. */
 export interface Handle { id: string; at: Pt; round?: boolean; ghost?: boolean; hint: string }
@@ -71,7 +71,7 @@ export function dragHandle(base: Plan, floor: string, sel: Sel, h: string, p: Pt
   const s = snapPoint(f, p, o), q = round(s.p);
   if (h === "m1" || h === "m2") return { plan: onFloor(base, floor, (g) => ({ ...g, measures: each(g.measures, (m) => (h === "m1" ? { ...m, x1: q[0], y1: q[1] } : { ...m, x2: q[0], y2: q[1] })) })), guides: s.guides };
   const at = Number(h.slice(2)), bent = <T extends { id: string; pts: Pt[] }>(a: T): T => ({ ...a, pts: h[0] === "p" ? a.pts.map((x, i) => (i === at ? q : x)) : [...a.pts.slice(0, at + 1), q, ...a.pts.slice(at + 1)] });
-  if (sel.kind === "deck") return { plan: onFloor(base, floor, (g) => ({ ...g, decks: each(g.decks ?? [], bent) })), guides: s.guides };
+  if (sel.kind === "deck") return { plan: setDecks(base, floor, (d) => each(d, bent)), guides: s.guides };
   return { plan: { ...base, areas: each(base.areas, bent) }, guides: s.guides };
 }
 

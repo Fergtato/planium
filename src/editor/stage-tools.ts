@@ -1,12 +1,14 @@
-import { newId, type ItemDef, type Opening, type Plan } from "../../shared/plan.ts";
+import { newId, type ItemDef, type Opening, type Plan, type Stair } from "../../shared/plan.ts";
 import { addRoom, addWall, clampOpenings, fitRoom } from "../geometry/edit.ts";
 import { OPENINGS } from "../geometry/openings.ts";
 import { snapItem, snapPoint, type SnapOpts } from "../geometry/snap.ts";
+import { floored, ground, stairRise, under } from "../geometry/levels.ts";
+import { stairWalk } from "../geometry/stairs.ts";
 import { parseLength, type Units } from "../geometry/units.ts";
-import { add, area, bounds, clamp, dist, dot, lockAxis, mod, onSegment, round, sub, turn, unit, type Pt } from "../geometry/vec.ts";
+import { add, area, bounds, clamp, dist, dot, inside, lockAxis, mod, onSegment, round, sub, turn, unit, type Pt } from "../geometry/vec.ts";
 import { shapes, sideOf } from "../geometry/walls.ts";
 import { getPrefs } from "../prefs";
-import { addItem, floorOf, moveSel, newItem, onFloor, turnSel, withRiders, type Sel } from "./ops.ts";
+import { addItem, floorOf, moveSel, newItem, onFloor, setDecks, turnSel, withRiders, type Sel } from "./ops.ts";
 import { goodRun } from "./handles.ts";
 import type { Draft, Editor } from "./store.ts";
 
@@ -14,8 +16,8 @@ import type { Draft, Editor } from "./store.ts";
 
 export const gridFor = (k: number) => (k > 0.12 ? 10 : k > 0.05 ? 50 : 100);
 export function snapping(ed: Editor, alt: boolean): SnapOpts {
-  const { plan, floor, view } = ed.state, at = plan.floors.findIndex((f) => f.id === floor);
-  return { tol: 10 / view.k, grid: gridFor(view.k), free: alt || !getPrefs().magnet, below: at > 0 ? plan.floors[at - 1] : null };
+  const { plan, view } = ed.state;
+  return { tol: 10 / view.k, grid: gridFor(view.k), free: alt || !getPrefs().magnet, below: under(plan, ed.floor) };
 }
 
 /** Two lengths typed for a room: "4000x3000", "4m by 3m". */
@@ -58,7 +60,19 @@ export function commitRect(ed: Editor): void {
   if (w < 200 || h < 200) return ed.set({ draft: null });
   if (d.what === "room") ed.change((p) => onFloor(p, ed.floor.id, (f) => addRoom(f, a, b, getPrefs().wall)), { draft: null, guides: [] });
   else if (d.what === "area") { const id = newId(); ed.change((p) => ({ ...p, areas: [...p.areas, { id, kind: ed.state.area, pts: [[Math.min(a[0], b[0]), Math.min(a[1], b[1])], [Math.max(a[0], b[0]), Math.min(a[1], b[1])], [Math.max(a[0], b[0]), Math.max(a[1], b[1])], [Math.min(a[0], b[0]), Math.max(a[1], b[1])]] }] }), { draft: null, guides: [], tool: "select", sel: [{ kind: "area", id }] }); }
+  else if (d.what === "deck") addDeck(ed, [[Math.min(a[0], b[0]), Math.min(a[1], b[1])], [Math.max(a[0], b[0]), Math.min(a[1], b[1])], [Math.max(a[0], b[0]), Math.max(a[1], b[1])], [Math.min(a[0], b[0]), Math.max(a[1], b[1])]]);
   else addRoof(ed, x, y, w, h);
+}
+/** A platform or an opening in the floor. Over a floor that's already there, a platform starts as a step up. */
+function addDeck(ed: Editor, pts: Pt[]): void {
+  const { plan } = ed.state, f = ed.floor, first = ground(plan, f), kind = first ? "deck" : ed.state.deck, c = pts.reduce((m, p) => add(m, p, 1 / pts.length), [0, 0] as Pt), step = kind === "deck" && !f.mezz && floored(plan, f, c), id = newId();
+  ed.change((p) => setDecks(p, f.id, (l) => [...l, { id, kind, pts, rail: step ? "none" : "steel", ...(step ? { z: 300 } : {}) }]), { draft: null, guides: [], tool: "select", sel: [{ kind: "deck", id }] });
+}
+/** A new stair stops at a platform it reaches, if there's one where it ends. */
+export function stairTo(plan: Plan, from: string, s: Stair): Stair {
+  const at = plan.floors.findIndex((f) => f.id === from), walk = stairWalk(s), end = walk[walk.length - 1], past = add(end, unit(sub(end, walk[walk.length - 2])), 250);
+  const to = plan.floors.slice(at + 1).find((f) => f.mezz && (f.decks ?? []).some((d) => d.kind === "deck" && (inside(end, d.pts) || inside(past, d.pts))));
+  return to ? { ...s, to: to.id } : s;
 }
 export function addRoof(ed: Editor, x: number, y: number, w: number, d: number): void {
   const id = newId(), kind = ed.state.roofKind, long = kind === "gable" && w > d;
@@ -76,6 +90,7 @@ export function coverBuilding(ed: Editor, p: Pt): boolean {
 export function commitPoly(ed: Editor): void {
   const d = ed.state.draft;
   if (d?.is !== "poly" || d.pts.length < 3) return ed.set({ draft: null });
+  if (d.what === "deck") return addDeck(ed, d.pts);
   const id = newId();
   ed.change((p) => ({ ...p, areas: [...p.areas, { id, kind: ed.state.area, pts: d.pts }] }), { draft: null, guides: [], tool: "select", sel: [{ kind: "area", id }] });
 }
@@ -106,7 +121,7 @@ export function placeOpening(ed: Editor, o: Opening): void {
 export const freshOpening = (kind: Opening["kind"]) => ({ id: "new", kind, w: OPENINGS[kind].w, h: OPENINGS[kind].h, sill: OPENINGS[kind].sill });
 
 export function stairAt(ed: Editor, p: Pt): Extract<Draft, { is: "stair" }> {
-  const kind = ed.state.stair, old = ed.state.draft?.is === "stair" ? ed.state.draft.s : null, rise = ed.floor.height + 300;
+  const kind = ed.state.stair, old = ed.state.draft?.is === "stair" ? ed.state.draft.s : null, rise = stairRise(ed.state.plan, ed.floor, { id: "new", kind, x: p[0], y: p[1], rot: old?.rot ?? 0, w: 900, l: 3000 });
   const s = snapPoint(ed.floor, p, { ...snapping(ed, false), tol: 0 }).p;
   return { is: "stair", s: { id: "new", kind, x: Math.round(s[0]), y: Math.round(s[1]), rot: old?.rot ?? 0, w: kind === "spiral" ? 1800 : 900, l: kind === "straight" ? goodRun(rise) : Math.round(goodRun(rise) / 2 + 600), ...(old?.mirror ? { mirror: true } : {}) } };
 }

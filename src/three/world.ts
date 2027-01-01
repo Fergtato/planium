@@ -7,6 +7,7 @@ import { LineSegmentsGeometry } from "three/addons/lines/LineSegmentsGeometry.js
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { floorBase, type Floor, type Item, type ItemDef, type Opening, type Plan } from "../../shared/plan.ts";
 import { defOf } from "../catalogue/index.ts";
+import { MODELS } from "../catalogue/models.ts";
 import { corners, raise, roofSolid, stairSolid, wallSolid } from "../geometry/build.ts";
 import { ceilings, fabric, stairRails } from "../geometry/fabric.ts";
 import { joinery, opens, type JoineryPart, type Leaf } from "../geometry/joinery.ts";
@@ -22,7 +23,7 @@ import { extent } from "../thumb.ts";
 import { aim, back, between, distFor, NARROW, sizeOf, tidy, type Pose } from "./camera.ts";
 import { hatch, M, Pile, plate, type Palette } from "./geo.ts";
 import { Items, partKey, type Openness } from "./items.ts";
-import { cutFaces, Lights, materials, type Mats } from "./looks.ts";
+import { cutBy, cutFaces, Lights, materials, type Mats } from "./looks.ts";
 import type { Look } from "./model.ts";
 import { readPalette } from "./palette.ts";
 import { cover, realMaterial } from "./real.ts";
@@ -82,6 +83,7 @@ export class World {
     this.gl.shadowMap.type = PCFShadowMap;
     this.gl.shadowMap.autoUpdate = false;
     this.gl.info.autoReset = true;
+    this.gl.localClippingEnabled = true;
     this.scene.add(this.ground, this.marks, this.ghost);
     // Anything still on its way by now is shown as a plain shape until it comes.
     setTimeout(() => { if (!this.dead) { for (const f of this.floors.values()) for (const x of f.seen.values()) if (!x.node.userData.kit) this.late.add(x.def.id); this.wake(); } }, 2600);
@@ -288,6 +290,8 @@ export class World {
       // The land, with a hole where the building is so a sunken floor isn't buried.
       const edge = Array.from({ length: 64 }, (_, i): Pt => { const a = (i / 64) * Math.PI * 2; return [cx + Math.cos(a) * R * 1.5, cy + Math.sin(a) * R * 1.5]; }), near = new Pile().faces(plate(edge, sunk.filter((o) => o.every((q) => inside(q, edge))), -13, -12).filter((t) => t.every((q) => q[2] === -12)), p.area).mesh(), far = new RingGeometry(R * 1.5 * M, R * (real ? 9 : 4) * M, 64, 6).rotateX(-Math.PI / 2).toNonIndexed().translate(cx * M, -0.012, cy * M);
       const land = real ? realMaterial(true) : new ShadowMaterial({ opacity: 0.5 });
+      // Well behind the paving that lies on it, however far away you are.
+      if (real) Object.assign(land, { polygonOffset: true, polygonOffsetFactor: 6, polygonOffsetUnits: 400 });
       far.deleteAttribute("uv"); near.deleteAttribute("color");
       for (const g of [near, far]) {
         if (real) { cover(g, "ground"); const c = g.getAttribute("color"), q = g.getAttribute("position"); if (g === far) for (let i = 0; i < c.count; i++) c.setW(i, Math.max(0, 1 - (Math.hypot(q.getX(i) - cx * M, q.getZ(i) - cy * M) / (R * M) - 1.5) / 7.4) ** 2); }
@@ -336,14 +340,16 @@ export class World {
       v.group.position.y = v.y;
       if (!show) return;
       const covered = roof && n === s.plan.floors.length - 1 && !s.lift && v.roof.children.length > 0, open = !s.cut && (s.lift || ((n === at || f.id === hostFloor(s.plan, s.plan.floors[at]).id) && !covered)) || (!s.cut && s.levels === "all" && !covered && n === s.plan.floors.length - 1);
+      // A tall room's walls reach past the level being looked at: they come down to it, not to the ground.
+      const knee = LOW + (open || n >= at ? 0 : floorBase(s.plan, s.plan.floors[at].id) - floorBase(s.plan, f.id)), tall = !s.cut && !s.lift && !covered && n < at;
       for (const w of v.walls) {
         let low = s.walls === "low" && !s.cut;
-        if (s.walls === "auto" && s.camera !== "walk" && open && this.pose.el < 80) {
+        if (s.walls === "auto" && s.camera !== "walk" && (open || (tall && w.h > knee)) && this.pose.el < 80) {
           const to = sub(from, w.mid), l = Math.hypot(...to) || 1, was = w.k < 0.5 ? 0.06 : 0;
           if (w.out) low = dot(to, w.out) / l > 0.12 - was;
           else if (w.inner) low = this.pose.el < 24 + was * 60 && Math.abs(dot(to, w.n)) / l > 0.6 - was;
         }
-        const want = low && s.camera !== "walk" ? Math.min(1, LOW / w.h) : 1;
+        const want = low && s.camera !== "walk" && (open || n >= at || w.h > knee) ? Math.min(1, knee / w.h) : 1;
         if (Math.abs(w.k - want) > 0.002) { w.k += (want - w.k) * k; moving = true; this.gl.shadowMap.needsUpdate = true; } else w.k = want;
         w.group.scale.y = w.k;
         w.fit.visible = w.k > 0.6;
@@ -368,13 +374,14 @@ export class World {
       if (next !== want) moving = true;
     }
     if (touched.size || this.late.size) this.gl.shadowMap.needsUpdate = true;
+    const loose = new Map([...this.floors.values()].flatMap((v) => [...touched].flatMap((t) => { const x = v.seen.get(t); return x ? [[x, !!x.node.userData.loose] as const] : []; })));
     for (const [id, v] of this.floors) {
       for (const t of touched) { const x = v.seen.get(t); if (x) this.items.pose(x.node, this.openness); (v.doors.get(t)?.userData.pose as (() => void) | undefined)?.(); }
       if (!this.late.size) continue;
       const f = s.plan.floors.find((x) => x.id === id)!;
       for (const x of v.seen.values()) if (this.late.has(x.def.id)) { const at = x.node.parent, node = this.items.node(s.plan, f, x.i, x.def, this.openness); x.node.removeFromParent(); at?.add(node); x.node = node; }
     }
-    if (this.late.size) { this.late.clear(); this.mark(); this.drawGhost(); }
+    if (this.late.size) { this.late.clear(); this.mark(); this.drawGhost(); } else if ([...loose].some(([x, was]) => was !== !!x.node.userData.loose)) this.mark();
     return moving;
   }
 
@@ -387,7 +394,7 @@ export class World {
       if (sel.kind === "item") {
         const x = v.seen.get(sel.id);
         if (!x) return;
-        const lines = this.items.kit(x.def, x.i)?.dress.outline(), l = lines && outlineOf(lines, mat);
+        const lines = this.items.kit(x.def, x.i)?.dress[x.node.userData.loose ? "still" : "outline"](), l = lines && outlineOf(lines, mat);
         if (!l) return;
         l.matrixAutoUpdate = false;
         l.matrix.copy(x.node.matrix);
@@ -408,7 +415,7 @@ export class World {
       if (l) this.marks.add(l);
     };
     if (s.hover && !s.sel.some((x) => x.id === s.hover!.id)) outline(s.hover, this.mats.hover);
-    for (const x of s.sel) { outline(x, this.mats.pick); if (x.kind === "item") outline(x, this.mats.ghost); }
+    for (const x of s.sel) { outline(x, this.mats.pick); const i = x.kind === "item" && s.plan.floors.find((g) => g.id === s.floor)?.items.find((q) => q.id === x.id); if (i && !MODELS[i.def]) outline(x, this.mats.ghost); }
     const ring = this.ring();
     if (ring) {
       const pts: [V3, V3][] = [], at = (a: number): V3 => [ring.c[0] + Math.cos(a) * ring.r, ring.c[1] + Math.sin(a) * ring.r, ring.z + 10];
@@ -653,7 +660,7 @@ export class World {
   /** Cuts the building open. What's nearer than the cut isn't drawn. */
   private slice(): void {
     const s = this.state!, c = s.cut;
-    if (!c) { if (this.gl.clippingPlanes.length) this.gl.clippingPlanes = []; return; }
+    if (!c) { if (this.mats.face.clippingPlanes) cutBy(this.mats, null); return; }
     const b = bounds(s.plan.floors.flatMap((f) => [...shapes(f).walls.values()].flatMap((w) => w.poly))) ?? [0, 0, 8000, 6000], top = Math.max(...s.plan.floors.map((f) => floorBase(s.plan, f.id) + f.height)) + 2500, k = clamp(c.at, 0.01, 0.99);
     if (c.side === "top") this.plane.set(new Vector3(0, -1, 0), top * (1 - k) * M);
     else {
@@ -661,7 +668,7 @@ export class World {
       const x = c.side === "side", eye = back(this.pose), from = (x ? eye.x : eye.z) >= 0 ? 1 : -1, lo = (x ? b[0] : b[1]) - 50, hi = lo + (x ? b[2] : b[3]) + 100, at = from > 0 ? hi - (hi - lo) * k : lo + (hi - lo) * k;
       this.plane.set(new Vector3(x ? -from : 0, 0, x ? 0 : -from), from * at * M);
     }
-    this.gl.clippingPlanes = [this.plane];
+    if (!this.mats.face.clippingPlanes) cutBy(this.mats, [this.plane]);
   }
   /** The view as a picture, at a chosen width, without the marks round what's selected. */
   async picture(width: number, type = "image/png"): Promise<Blob> {

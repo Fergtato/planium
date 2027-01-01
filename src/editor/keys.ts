@@ -45,7 +45,7 @@ export const actions = {
   all: (ed: Editor) => ed.set({ tool: "select", sel: [...ed.floor.items.filter((i) => !i.locked && !i.roof).map((i): Sel => ({ kind: "item", id: i.id })), ...ed.floor.walls.map((w): Sel => ({ kind: "wall", id: w.id }))] }),
 };
 
-export const TOOL_KEYS: Record<string, Tool> = { v: "select", w: "wall", r: "room", d: "door", n: "window", s: "stair", f: "roof", a: "area", m: "measure", t: "label" };
+export const TOOL_KEYS: Record<string, Tool> = { v: "select", w: "wall", r: "room", d: "door", n: "window", s: "stair", f: "roof", a: "area", p: "deck", m: "measure", t: "label" };
 
 function turnGhost(ed: Editor, deg: number): boolean {
   const d = ed.state.draft;
@@ -97,6 +97,7 @@ export function onKey(ed: Editor, e: KeyboardEvent, phone: boolean): boolean {
   if ((key === "delete" || key === "backspace") && s.sel.length) { actions.remove(ed); return true; }
   if (key === "r") { if (turnGhost(ed, e.shiftKey ? -90 : 90)) return true; if (s.sel.some((x) => ["item", "stair", "roof"].includes(x.kind))) { actions.turn(ed, e.shiftKey ? -90 : 90); return true; } }
   if (key === "f" && s.sel.some((x) => ["item", "stair", "opening"].includes(x.kind))) { actions.flip(ed); return true; }
+  if (key === "e" && s.mode === "3d" && s.sel.length === 1) { const k = ed.partsOf(s.sel[0]); if (k.length) { ed.toggle(k); return true; } }
   const arrow = { arrowleft: [-1, 0], arrowright: [1, 0], arrowup: [0, -1], arrowdown: [0, 1] }[key];
   if (arrow && s.sel.length && s.mode === "2d") { const by = e.shiftKey ? 100 : 10; actions.nudge(ed, arrow[0] * by, arrow[1] * by); return true; }
   if (key === "o" && s.mode === "2d" && !phone) { ed.set({ door: "opening" }); ed.use("door"); return true; }

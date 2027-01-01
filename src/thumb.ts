@@ -1,6 +1,7 @@
 import type { Floor, Plan, Thumb } from "../shared/plan.ts";
 import { defOf } from "./catalogue/index.ts";
 import { symbol } from "./catalogue/symbol.ts";
+import { hostFloor } from "./geometry/levels.ts";
 import { shapes } from "./geometry/walls.ts";
 import { add, bounds, rect, turn, type Pt } from "./geometry/vec.ts";
 
@@ -9,7 +10,7 @@ const path = (pts: Pt[]) => `M${pts.map((p) => `${Math.round(p[0])} ${Math.round
 /** Everything drawn on a floor, for fitting it to the page. */
 export function extent(plan: Plan, floor: Floor): Pt[] {
   return [
-    ...[...shapes(floor).walls.values()].flatMap((w) => w.poly), ...floor.items.flatMap((i) => rect(i.x, i.y, i.w, i.d, i.rot)),
+    ...[...shapes(hostFloor(plan, floor)).walls.values()].flatMap((w) => w.poly), ...(floor.decks ?? []).flatMap((d) => d.pts as Pt[]), ...floor.items.flatMap((i) => rect(i.x, i.y, i.w, i.d, i.rot)),
     ...floor.stairs.flatMap((s) => rect(s.x, s.y, s.w, s.l, s.rot)), ...(floor === plan.floors[0] ? plan.areas.flatMap((a) => a.pts) : []),
     ...floor.labels.map((l): Pt => [l.x, l.y]), ...plan.roofs.filter((r) => r.floor === floor.id).flatMap((r) => rect(r.x, r.y, r.w, r.d, r.rot)),
   ];

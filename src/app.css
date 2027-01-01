@@ -74,6 +74,12 @@ html, body { overflow: hidden; overscroll-behavior: none; }
 .pl-stage .pl-opening .pl-cut { fill: color-mix(in srgb, var(--bg-100) 60%, var(--bg-000)); stroke: color-mix(in srgb, var(--bg-100) 60%, var(--bg-000)); stroke-width: 2.6; }
 .pl-stage .pl-opening .is-thin { stroke: var(--ink-300); stroke-width: 1; }
 .pl-stage .pl-opening .is-dash { stroke-dasharray: 5 4; }
+.pl-stage .pl-deck { fill: color-mix(in srgb, var(--ink-100) 7%, var(--bg-000)); stroke: var(--ink-200); }
+.pl-stage .pl-overhead { stroke: var(--ink-300); stroke-dasharray: 10 5; }
+.pl-stage .pl-rail { stroke: var(--ink-100); stroke-width: 2; }
+.pl-stage .pl-hole path { stroke: var(--ink-200); }
+.pl-stage .pl-hole .pl-hole__floor { fill: var(--bg-000); stroke: none; }
+.pl-stage .pl-hole .is-thin { stroke: var(--ink-300); }
 .pl-stage .pl-stair path { stroke: var(--ink-200); }
 .pl-stage .pl-stair .is-thin { stroke: var(--ink-300); }
 .pl-stage .pl-stair .pl-stair__floor { fill: var(--bg-000); stroke: none; }
@@ -206,7 +212,9 @@ input.pl-dimedit { width: 84px; border-color: var(--accent); outline: none; }
 .pl-options .pl-field { width: 118px; }
 .pl-hint { display: inline-flex; align-items: center; gap: var(--space-2); color: var(--ink-200); }
 .pl-pickbtn, .pl-floorbtn { display: inline-flex; align-items: center; gap: var(--space-2); height: var(--control-h-sm); padding: 0 var(--space-2); border: 1px solid var(--line-200); border-radius: var(--radius-sm); background: none; color: var(--ink-100); font: var(--text-body-sm); cursor: pointer; }
-.pl-floorbtn.cx-floating { height: 34px; padding: 0 var(--space-3); border-radius: var(--radius-md); }
+.pl-floorbtn.cx-floating { height: 34px; padding: 0 var(--space-3); border-radius: var(--radius-md); background: var(--pop-bg); }
+.pl-inset { padding-left: var(--space-3); }
+.pl-range { width: 200px; min-width: 90px; margin: 0; accent-color: var(--accent); cursor: pointer; }
 .pl-corner { position: absolute; bottom: var(--space-3); display: flex; align-items: center; gap: var(--space-2); }
 .pl-corner.is-left { left: var(--space-3); pointer-events: none; }
 .pl-corner.is-left > * { pointer-events: auto; }

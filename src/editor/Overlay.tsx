@@ -4,6 +4,7 @@ import { outerDims, roomDims, wallDims, type Dim } from "../geometry/dims.ts";
 import { setFaceLength } from "../geometry/edit.ts";
 import { fmt, fmtArea, parseLength, type Units } from "../geometry/units.ts";
 import { add, bounds, dist, sub, unit, type Pt } from "../geometry/vec.ts";
+import { roomLevel, stairRise } from "../geometry/levels.ts";
 import { shapes } from "../geometry/walls.ts";
 import { usePrefs } from "../prefs";
 import { handles } from "./handles.ts";
@@ -30,7 +31,7 @@ export function Overlay({ w, h, phone }: { w: number; h: number; phone: boolean 
   return (
     <>
       <svg className="pl-over" width={w} height={h} aria-hidden>
-        {roomLabels && s.rooms.map((r) => <RoomName key={r.key} at={S(r.at)} name={r.name} area={fmtArea(r.area, units)} room={bounds(r.poly)![2] * k} high={bounds(r.poly)![3] * k} />)}
+        {roomLabels && s.rooms.map((r) => <RoomName key={r.key} at={S(r.at)} name={r.name} area={`${fmtArea(r.area, units)}${roomLevel(r) ? ` · ${roomLevel(r) > 0 ? "+" : ""}${fmt(roomLevel(r), units, true)}` : ""}`} room={bounds(r.poly)![2] * k} high={bounds(r.poly)![3] * k} />)}
         {f.labels.map((l) => <text key={l.id} className="pl-label" style={{ fontSize: Math.max(4, l.size * k) }} x={S([l.x, l.y])[0]} y={S([l.x, l.y])[1]}>{l.text}</text>)}
         {outer.map((d, i) => <DimLine key={i} a={S(d.a)} b={S(d.b)} out={d.out} off={34} text={fmt(d.len, units, true)} quiet />)}
         {f.measures.map((m) => { const a = S([m.x1, m.y1]), b = S([m.x2, m.y2]), u = unit(sub(b, a)); return <DimLine key={m.id} a={a} b={b} out={[u[1], -u[0]]} off={0} text={fmt(dist([m.x1, m.y1], [m.x2, m.y2]), units)} />; })}
@@ -39,7 +40,7 @@ export function Overlay({ w, h, phone }: { w: number; h: number; phone: boolean 
           {hover && !sel.some((x) => x.id === hover.id) && <path className="pl-hover" d={loop(polyOf(plan, f, hover) ?? [])} />}
           {sel.map((x) => <Picked key={x.kind + x.id} plan={plan} f={f} s={x} />)}
           {draft?.is === "opening" && <g className="pl-ghost"><OpeningArt floor={f} o={draft.o} /></g>}
-          {draft?.is === "stair" && <g className="pl-ghost"><StairArt s={draft.s} rise={f.height + 300} /></g>}
+          {draft?.is === "stair" && <g className="pl-ghost"><StairArt s={draft.s} rise={stairRise(plan, f, draft.s)} /></g>}
           {draft?.is === "item" && placing && <g className="pl-ghost" transform={`translate(${draft.i.x} ${draft.i.y}) rotate(${draft.i.rot}) translate(${-placing.w / 2} ${-placing.d / 2})`}><svg width={placing.w} height={placing.d} overflow="visible" viewBox={`${-placing.w / 2} ${-placing.d / 2} ${placing.w} ${placing.d}`}><GhostArt def={placing} /></svg></g>}
           {draft?.is === "wall" && to && <path className="pl-draft is-wall" style={{ strokeWidth: Math.max(2, ed.wallT * k) }} d={line([draft.chain[draft.chain.length - 1], to])} />}
           {draft?.is === "rect" && to && <path className="pl-draft" d={loop([box![0], [to[0], box![0][1]], to, [box![0][0], to[1]]])} />}
@@ -48,7 +49,7 @@ export function Overlay({ w, h, phone }: { w: number; h: number; phone: boolean 
         </g>
         {guides.map((q, i) => { const a = S(q.a), b = S(q.b); return <line key={i} className="pl-guide" x1={a[0]} y1={a[1]} x2={b[0]} y2={b[1]} />; })}
         {draft?.is === "measure" && dist(draft.a, draft.b) > 1 && <DimLine a={S(draft.a)} b={S(draft.b)} out={[0, 0]} off={0} text={fmt(dist(draft.a, draft.b), units)} />}
-        {cursor && ["wall", "room", "area", "measure", "roof"].includes(tool) && <Cross at={S(cursor)} />}
+        {cursor && ["wall", "room", "area", "deck", "measure", "roof"].includes(tool) && <Cross at={S(cursor)} />}
         {own.map((d, i) => <DimLine key={`o${i}`} a={S(d.a)} b={S(d.b)} out={d.out} off={one?.kind === "room" ? 22 : 26} text="" />)}
         {hs.map((x) => { const p = S(x.at); return (
           <g key={x.id} data-handle={x.id} className={`pl-handle${x.round ? " is-round" : ""}${x.ghost ? " is-ghost" : ""}`}>

@@ -1,4 +1,4 @@
-import { emptyFloor, newId, type Floor, type Item, type ItemDef, type Plan, type Roof, type RoomName } from "../../shared/plan.ts";
+import { emptyFloor, newId, type Deck, type Floor, type Item, type ItemDef, type Plan, type Roof, type RoomName } from "../../shared/plan.ts";
 import { defOf, lookUp } from "../catalogue/index.ts";
 import { U } from "../catalogue/kit.ts";
 import { clampOpenings, moveWalls, removeWalls } from "../geometry/edit.ts";
@@ -160,6 +160,7 @@ export function moveSel(plan: Plan, floor: string, sel: Sel[], by: Pt, opts: { s
     if (g.decks || g.rooms.some((r) => r.level)) {
       const lift = new Map<string, number>();
       for (const id of riders) { let top = f.items.find((i) => i.id === id)!; for (let h = hostOf(plan, f, top); h && riders.has(h.id); h = hostOf(plan, f, top)) top = h; lift.set(id, groundAt(g, [top.x + by[0], top.y + by[1]]) - groundAt(f, [top.x, top.y])); }
+      if (pick(sel, "deck").size) for (const i of f.items) if (!riders.has(i.id) && lookUp(plan, i.def)?.on !== "ceiling") lift.set(i.id, groundAt(g, [i.x, i.y]) - groundAt(f, [i.x, i.y]));
       g = { ...g, items: g.items.map((i) => raised(plan, g, i, lift.get(i.id) ?? 0)) };
     }
     if (opts.settle && unlocked.size) g = { ...g, items: g.items.map((i) => (unlocked.has(i.id) && !(hostOf(plan, g, i) && riders.has(hostOf(plan, g, i)!.id)) ? settle(plan, g, i) : i)) };
@@ -293,6 +294,15 @@ export function inBox(plan: Plan, f: Floor, a: Pt, b: Pt): Sel[] {
 export const setWall = (plan: Plan, floor: string, ids: Set<string>, change: { t?: number; h?: number | undefined }) =>
   onFloor(plan, floor, (f) => clampOpenings({ ...f, walls: f.walls.map((w) => (ids.has(w.id) ? { ...w, ...change } : w)) }));
 
+/** Changes a level's platforms and openings. What stands there goes up or down with them. */
+export function setDecks(plan: Plan, floor: string, fn: (d: Deck[]) => Deck[]): Plan {
+  return onFloor(plan, floor, (f) => { const { decks: _d, ...rest } = f, next = fn(f.decks ?? []); return relift(plan, f, next.length ? { ...rest, decks: next } : rest); });
+}
+function relift(plan: Plan, was: Floor, now: Floor): Floor {
+  let any = false;
+  const items = now.items.map((i) => { if (i.roof || lookUp(plan, i.def)?.on === "ceiling") return i; const at: Pt = [i.x, i.y], by = groundAt(now, at) - groundAt(was, at); any ||= !!by; return raised(plan, now, i, by); });
+  return any ? { ...now, items } : now;
+}
 /** Changes what's kept about a room: its name, level, ceiling, floor. Its things go up and down with it. */
 export function setRoom(plan: Plan, floor: string, key: string, change: Partial<Omit<RoomName, "id" | "x" | "y">>): Plan {
   return onFloor(plan, floor, (f) => {

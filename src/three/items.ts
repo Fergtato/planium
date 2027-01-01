@@ -55,7 +55,7 @@ export class Items {
   private plain(def: ItemDef, accent: boolean): Dressed {
     const g = itemGeometry(def, this.p, accent, this.look !== "flat"), real = this.look === "real";
     if (real) for (const x of [g.body, g.glass]) if (x) cover(x, x === g.glass ? "glass" : "light", x === g.body);
-    return { whole: { body: g.body, glass: g.glass, lines: real ? null : g.lines }, moves: [], parts: () => [], groupAt: () => -1, outline: () => g.lines, dispose: () => { g.body?.dispose(); g.glass?.dispose(); g.lines.dispose(); } };
+    return { whole: { body: g.body, glass: g.glass, lines: real ? null : g.lines }, moves: [], parts: () => [], groupAt: () => -1, outline: () => g.lines, still: () => g.lines, dispose: () => { g.body?.dispose(); g.glass?.dispose(); g.lines.dispose(); } };
   }
 
   matrix(plan: Plan, f: Floor, i: Item, def: ItemDef): Matrix4 {

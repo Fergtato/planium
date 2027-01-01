@@ -3,6 +3,7 @@ import { Button, Modal, Segmented, Toggle } from "hexium";
 import type { Plan } from "../../shared/plan.ts";
 import { saveFile } from "../api";
 import { usePrefs } from "../prefs";
+import { fetchModels } from "../three/model.ts";
 import { modelFile, type ModelKind } from "./model.ts";
 import { sheetToPdf } from "./pdf.ts";
 import { drawSheet, SCALES, type Sheet } from "./sheet.ts";
@@ -38,7 +39,7 @@ export default function ExportDialog({ plan, floor, name, onClose, onFile }: { p
     setError(""); setBusy(true);
     try {
       if (what === "file") onFile();
-      else if (what === "model") saveFile(modelFile(plan, model, all ? undefined : floor), `${all ? name : file}.${model}`);
+      else if (what === "model") saveFile(modelFile(plan, model, all ? undefined : floor, model === "glb" ? await fetchModels(plan.floors.flatMap((x) => (all || x.id === floor ? x.items.map((i) => i.def) : []))) : undefined), `${all ? name : file}.${model}`);
       else if (format === "pdf") saveFile(sheetToPdf(sheet), `${file}.pdf`, "application/pdf");
       else if (format === "svg") saveFile(sheetToSvg(sheet), `${file}.svg`, "image/svg+xml");
       else saveFile(await png(sheet, dpi), `${file}.png`);
@@ -64,7 +65,7 @@ export default function ExportDialog({ plan, floor, name, onClose, onFile }: { p
         {what === "model" && <div className="pl-export__form">
           <div>
             <Segmented aria-label="Format" value={model} onChange={(v) => setModel(v as ModelKind)} options={[{ value: "glb", label: "GLB" }, { value: "obj", label: "OBJ" }, { value: "stl", label: "STL" }]} />
-            <p>{model === "glb" ? "For Blender, web viewers and most 3D apps. True size, in metres." : model === "obj" ? "For older 3D apps. True size, in metres." : "For CAD and slicers. True size, in millimetres: 1% makes a 1:100 model."}</p>
+            <p>{model === "glb" ? "For Blender, web viewers and most 3D apps, with every item in full detail. True size, in metres." : model === "obj" ? "For older 3D apps, with items as simple shapes. True size, in metres." : "For CAD and slicers, with items as simple shapes. True size, in millimetres: 1% makes a 1:100 model."}</p>
           </div>
           {many && <div><Segmented size="sm" aria-label="Floors" value={all ? "all" : "one"} onChange={(v) => setAll(v === "all")} options={[{ value: "all", label: "Whole building" }, { value: "one", label: f.name }]} /></div>}
         </div>}

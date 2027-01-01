@@ -6,6 +6,7 @@ import { dragHandle } from "../editor/handles.ts";
 import { dragSel, itemAt, placeItem, snapping } from "../editor/stage-tools.ts";
 import { useEd, useEditor } from "../editor/store.ts";
 import { fmt } from "../geometry/units.ts";
+import { opens } from "../geometry/joinery.ts";
 import { dist, mod, type Pt } from "../geometry/vec.ts";
 import { shapes } from "../geometry/walls.ts";
 import { hit } from "../editor/ops.ts";
@@ -51,9 +52,13 @@ export default function View3d() {
       const h = w.pick(node.clientWidth / 2, node.clientHeight / 2), part = h?.part && h.far < ARM ? h.part : null;
       if (part !== nearNow.current) { nearNow.current = part; setNear(part); }
     };
+    ed.partsOf = (x) => { if (x.kind === "opening") { const o = ed.state.plan.floors.flatMap((f) => f.openings).find((q) => q.id === x.id); return o && opens(o.kind) ? [o.id] : []; } return x.kind === "item" ? w.partsOf(x.id) : []; };
     w.onPush = (key) => { if (!ed.state.open.has(key)) queueMicrotask(() => ed.toggle([key])); };
     const catchMouse = () => { if (mouseNow.current && document.pointerLockElement !== node) void Promise.resolve(node.requestPointerLock()).catch(() => undefined); };
-    const onLock = () => { const on = document.pointerLockElement === node; setLocked(on); if (!on) w.stop(); w.wake(); }, onMouse = (e: MouseEvent) => { if (document.pointerLockElement === node) w.turnHead(e.movementX, e.movementY); };
+    const onLock = () => { const on = document.pointerLockElement === node; setLocked(on); if (!on) w.stop(); w.wake(); }, onMouse = (e: MouseEvent) => { 
+      // Browsers now and then report a jump of hundreds of pixels nobody made.
+      if (document.pointerLockElement === node && Math.abs(e.movementX) < 400 && Math.abs(e.movementY) < 400) w.turnHead(e.movementX, e.movementY);
+    };
     document.addEventListener("pointerlockchange", onLock); document.addEventListener("mousemove", onMouse);
     w.onFrame = () => {
       reach();
@@ -120,6 +125,7 @@ export default function View3d() {
     return () => {
       if (document.pointerLockElement === node) document.exitPointerLock();
       document.removeEventListener("pointerlockchange", onLock); document.removeEventListener("mousemove", onMouse);
+      ed.partsOf = () => [];
       stop(); watch.disconnect(); w.dispose(); world.current = null;
       removeEventListener("pl:flatten", flatten); removeEventListener("pl:fit", fit); removeEventListener("pl:zoom", zoom); removeEventListener("pl:ghost", ghost); removeEventListener("blur", blur);
       removeEventListener("keydown", key, true); removeEventListener("keyup", key, true);

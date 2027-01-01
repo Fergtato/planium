@@ -60,6 +60,8 @@ export interface Dressed {
   moves: { group: number; move: Move }[];
   /** Every line, whatever the look, for the outline of what's selected. */
   outline(): BufferGeometry | null;
+  /** The same without the parts that move, for while they're open. */
+  still(): BufferGeometry | null;
   dispose(): void;
 }
 
@@ -122,7 +124,7 @@ export function dressModel(m: Model, look: Look, p: Palette, accent: boolean): D
   };
   const piece = (groups: Model["groups"]): Drawn => ({ body: body(groups.flatMap((g) => g.fill.filter(solid))), glass: body(groups.flatMap((g) => g.fill.filter(clear))), lines: look === "real" ? null : lines(groups) });
   const whole = piece(m.groups), moves = m.groups.flatMap((g, group) => (g.move ? [{ group, move: g.move }] : []));
-  let parts: ReturnType<Dressed["parts"]> | null = null, outline: BufferGeometry | null | undefined;
+  let parts: ReturnType<Dressed["parts"]> | null = null, outline: BufferGeometry | null | undefined, still: BufferGeometry | null | undefined;
   return {
     whole, moves,
     parts: () => (parts ??= [{ group: -1, ...piece(m.groups.filter((g) => !g.move)) }, ...moves.map(({ group, move }) => ({ group, move, ...piece([m.groups[group]]) }))]),
@@ -132,6 +134,7 @@ export function dressModel(m: Model, look: Look, p: Palette, accent: boolean): D
       return -1;
     },
     outline: () => (outline !== undefined ? outline : (outline = whole.lines ?? lines(m.groups))),
+    still: () => (still !== undefined ? still : (still = moves.length ? lines(m.groups.filter((g) => !g.move)) : whole.lines ?? lines(m.groups))),
     dispose: () => { for (const g of made) g.dispose(); },
   };
 }
@@ -161,6 +164,6 @@ export const coming = (id: string) => have.get(id) instanceof Promise;
 /** Waits for these models, for a file export. */
 export async function fetchModels(ids: string[]): Promise<Map<string, Model>> {
   const out = new Map<string, Model>();
-  await Promise.all([...new Set(ids)].map(async (id) => { modelOf({ id }, () => undefined); const m = await have.get(id); if (m) out.set(id, m); }));
+  await Promise.all([...new Set(ids)].filter((id) => MODELS[id]).map(async (id) => { modelOf({ id }, () => undefined); const m = await have.get(id); if (m) out.set(id, m); }));
   return out;
 }

@@ -1,11 +1,12 @@
 import { memo } from "react";
-import type { Area, Floor, Item, ItemDef, Plan, Roof, Stair } from "../../shared/plan.ts";
+import type { Area, Deck, Floor, Item, ItemDef, Plan, Roof, Stair } from "../../shared/plan.ts";
 import { defOf } from "../catalogue/index.ts";
 import { symbol, type Outline } from "../catalogue/symbol.ts";
+import { hostFloor, railRuns, stairRise, stairsInto, under } from "../geometry/levels.ts";
 import { openingArt } from "../geometry/openings.ts";
 import { roofLines } from "../geometry/roof.ts";
 import { stairOpening, stairSteps, stairWalk } from "../geometry/stairs.ts";
-import { add, area, cross, inside, sub, turn, unit, type Pt } from "../geometry/vec.ts";
+import { add, area, bounds, cross, dist, inside, sub, turn, unit, type Pt } from "../geometry/vec.ts";
 import { shapes } from "../geometry/walls.ts";
 import { flatten, itemPoly, zOf } from "./ops.ts";
 
@@ -131,9 +132,18 @@ const AreaArt = memo(function AreaArt({ a }: { a: Area }) {
   return <g className="pl-area"><path className="pl-area__fill" d={d} style={{ fill: `url(#pl-${a.kind})` }} /><path className="pl-area__edge" d={d} /></g>;
 });
 
+/** A hole in the floor, crossed out the way architects do. */
+const HoleArt = ({ pts }: { pts: Pt[] }) => {
+  const b = bounds(pts)!, c: Pt[] = [[b[0], b[1]], [b[0] + b[2], b[1]], [b[0] + b[2], b[1] + b[3]], [b[0], b[1] + b[3]]], near = c.map((q) => pts.reduce((m, p) => (dist(p, q) < dist(m, q) ? p : m)));
+  return <g className="pl-hole"><path className="pl-hole__floor" d={loop(pts)} /><path d={loop(pts)} /><path className="is-thin" d={line([near[0], near[2]]) + line([near[1], near[3]])} /></g>;
+};
+function DeckArt({ plan, floor, d }: { plan: Plan; floor: Floor; d: Deck }) {
+  return <>{d.kind === "void" ? <HoleArt pts={d.pts} /> : <path className="pl-deck" d={loop(d.pts)} />}<path className="pl-rail" d={railRuns(plan, floor, d).map(line).join("")} /></>;
+}
+
 interface Props { plan: Plan; floor: Floor; shaded: boolean; roofs: boolean }
 export const Scene = memo(function Scene({ plan, floor, shaded, roofs }: Props) {
-  const at = plan.floors.findIndex((f) => f.id === floor.id), below = at > 0 ? plan.floors[at - 1] : null, s = shapes(floor);
+  const at = plan.floors.findIndex((f) => f.id === floor.id), below = under(plan, floor), s = shapes(floor);
   const rooms = s.rooms.map((r) => loop(r.poly) + r.holes.map(loop).join("")).join("");
   return (
     <>
@@ -141,8 +151,12 @@ export const Scene = memo(function Scene({ plan, floor, shaded, roofs }: Props) 
       <path className="pl-floor" fillRule="evenodd" d={rooms} />
       {below && <path className="pl-below" d={[...shapes(below).walls.values()].map((w) => loop(w.poly)).join("")} />}
       {shaded && <Shadows name="wall" polys={[...s.walls.values()].map((w) => ({ poly: w.poly, reach: Math.min(1500, (w.wall.h ?? floor.height) * 0.42) }))} />}
-      {below?.stairs.map((x) => <StairArt key={x.id} s={x} rise={below.height + 300} above />)}
-      {floor.stairs.map((x) => <StairArt key={x.id} s={x} rise={floor.height + 300} />)}
+      {at > 0 && s.rooms.filter((r) => r.info?.open).map((r) => <HoleArt key={r.key} pts={r.poly} />)}
+      {(floor.decks ?? []).map((d) => <DeckArt key={d.id} plan={plan} floor={floor} d={d} />)}
+      {/* What hangs over this level. */}
+      {plan.floors.filter((g) => g.mezz && g !== floor && hostFloor(plan, g) === floor).flatMap((g) => (g.decks ?? []).filter((d) => d.kind === "deck").map((d) => <path key={d.id} className="pl-overhead" d={loop(d.pts)} />))}
+      {stairsInto(plan, floor).map(({ s: x, from }) => <StairArt key={x.id} s={x} rise={stairRise(plan, from, x)} above />)}
+      {floor.stairs.map((x) => <StairArt key={x.id} s={x} rise={stairRise(plan, floor, x)} />)}
       {shaded && <Shadows name="item" polys={floor.items.filter((i) => !i.roof && zOf(plan, i) < 200 && i.h > 60).map((i) => ({ poly: shadeOf(i, defOf(plan, i)), reach: Math.min(520, i.h * 0.3) }))} />}
       <Items plan={plan} floor={floor} roofs={plan.roofs} on={false} />
       <Walls floor={floor} shaded={shaded} />

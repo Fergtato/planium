@@ -20,7 +20,8 @@ export function fabric(plan: Plan, f: Floor): Fabric[] {
   // The structure, with holes where stairs come up, where a room is open, and where a room sits at another level.
   if (!f.mezz) for (const o of s.outer) if (Math.abs(area(o)) > 1e5) {
     const holes = cuts(o, [...gone, ...stepped.filter((r) => roomLevel(r) < 0).map((r) => r.poly)]);
-    out.push({ kind: "slab", mat: "slab", solid: { faces: plate(o, holes, -thick, 0), edges: first ? [] : [...outline([o], -thick), ...outline(holes, 0)] } });
+    // Above the ground its edge is part of the outside wall.
+    out.push({ kind: "slab", mat: first ? "slab" : "wall", solid: { faces: plate(o, holes, -thick, 0), edges: first ? [] : [...outline([o], -thick), ...outline(holes, 0)] } });
   }
   for (const r of stepped) { const z = roomLevel(r); out.push({ kind: "slab", mat: "slab", solid: { faces: plate(r.poly, [...r.holes, ...cuts(r.poly, gone)], z < 0 ? z - thick : 0, z), edges: outline([r.poly], z) } }); }
   for (const r of s.rooms) if (!r.info?.open) {

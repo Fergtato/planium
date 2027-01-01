@@ -1,4 +1,4 @@
-import { ACESFilmicToneMapping, AmbientLight, BackSide, Color, DirectionalLight, DoubleSide, FrontSide, HemisphereLight, LineBasicMaterial, Mesh, MeshBasicMaterial, MeshLambertMaterial, NoToneMapping, PMREMGenerator, ShaderMaterial, SphereGeometry, type Material, type Scene, type Texture, type WebGLRenderer } from "three";
+import { ACESFilmicToneMapping, AmbientLight, BackSide, Color, DirectionalLight, DoubleSide, FrontSide, HemisphereLight, LineBasicMaterial, Mesh, MeshBasicMaterial, MeshLambertMaterial, NoToneMapping, PMREMGenerator, ShaderMaterial, SphereGeometry, type Material, type Plane, type Scene, type Texture, type WebGLRenderer } from "three";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 import { LineMaterial } from "three/addons/lines/LineMaterial.js";
 import type { Palette } from "./geo.ts";
@@ -14,7 +14,7 @@ export function materials(look: Look, p: Palette): Mats {
   return {
     face: look === "real" ? realMaterial() : look === "shaded" ? new MeshLambertMaterial({ vertexColors: true, ...behind }) : new MeshBasicMaterial({ vertexColors: true, ...behind }),
     glass: look === "real" ? realMaterial(true) : new MeshBasicMaterial({ color: p.glass, transparent: true, opacity: 0.07, depthWrite: false, side: DoubleSide }), line: softThin(new LineBasicMaterial({ vertexColors: true, toneMapped: false })),
-    thick: fat(p.wallLine, look === "flat" ? 2.2 : 1.4), pick: softFat(fat(p.accent, 2.4)), hover: softFat(fat(look === "real" ? new Color(0xffffff) : p.ink, 1.6)), soft: new MeshBasicMaterial({ color: p.accent, transparent: true, opacity: 0.14, depthWrite: false, side: DoubleSide, toneMapped: false }),
+    thick: fat(p.wallLine, look === "flat" ? 2.2 : 1.4), pick: softFat(fat(p.accent, look === "flat" ? 2.2 : 1.5)), hover: softFat(fat(look === "real" ? new Color(0xffffff) : p.ink, look === "flat" ? 1.6 : 1.1)), soft: new MeshBasicMaterial({ color: p.accent, transparent: true, opacity: 0.14, depthWrite: false, side: DoubleSide, toneMapped: false }),
     // What's selected shows faintly through a wall in front of it.
     over: new LineBasicMaterial({ vertexColors: true, depthTest: false, transparent: true, toneMapped: false }),
     ghost: softFat(new LineMaterial({ color: p.accent, linewidth: 1, depthTest: false, transparent: true, opacity: 0.35, toneMapped: false })),
@@ -28,7 +28,7 @@ export function cutFaces(m: Mats, on: boolean, fill: Color): void {
   const f = m.face as MeshBasicMaterial;
   f.side = on ? DoubleSide : FrontSide;
   // The shadow is still cast by the near side of things.
-  f.shadowSide = on ? DoubleSide : null;
+  f.shadowSide = on ? BackSide : null;
   const before = (f.userData.before ??= f.onBeforeCompile) as Material["onBeforeCompile"], key = (f.userData.key ??= f.customProgramCacheKey()) as string, c = fill.clone();
   f.onBeforeCompile = (s, gl) => {
     before.call(f, s, gl);
@@ -39,6 +39,9 @@ export function cutFaces(m: Mats, on: boolean, fill: Color): void {
   f.customProgramCacheKey = () => `${key}-${on}`;
   f.needsUpdate = true;
 }
+
+/** Everything of the building and in it is cut; the land it stands on stays whole. */
+export function cutBy(m: Mats, planes: Plane[] | null): void { for (const x of Object.values(m)) (x as Material).clippingPlanes = planes; }
 
 /** The sky, its light on everything, and the sun. */
 export class Lights {
@@ -68,9 +71,11 @@ export class Lights {
     gl.shadowMap.enabled = look !== "flat";
     if (real && !this.env) { const g = new PMREMGenerator(gl); this.env = g.fromScene(new RoomEnvironment(), 0.03).texture; g.dispose(); }
     scene.environment = real ? this.env : null;
-    scene.environmentIntensity = 0.62;
+    scene.environmentIntensity = 0.5;
     this.sky.visible = real;
-    this.fill.visible = this.all.visible = !real;
+    // Indoors the light comes off every wall, so nothing is ever as dark as the sky alone would leave it.
+    this.fill.intensity = real ? 0.55 : 1.5; this.fill.groundColor.set(real ? 0xb5aa9a : 0x777777);
+    this.all.visible = !real;
     this.sun.color.set(real ? 0xfff1de : 0xffffff);
     this.sun.intensity = real ? 3 : 2.6;
     // Black shadows suit a dark page. On a light one they'd be the loudest thing there.

@@ -9,7 +9,7 @@ import { dragHandle } from "./handles.ts";
 import { hit, inBox, onFloor, same, withGroups, type Sel } from "./ops.ts";
 import { Overlay } from "./Overlay";
 import { Patterns, Scene } from "./Scene";
-import { commitMeasure, commitPoly, commitRect, commitWall, coverBuilding, dragSel, freshOpening, itemAt, openingAt, placeItem, placeOpening, snapping, stairAt } from "./stage-tools.ts";
+import { commitMeasure, commitPoly, commitRect, commitWall, coverBuilding, dragSel, freshOpening, itemAt, openingAt, placeItem, placeOpening, snapping, stairAt, stairTo } from "./stage-tools.ts";
 import { useEd, useEditor, type View } from "./store.ts";
 
 type Gesture =
@@ -116,7 +116,7 @@ export function Stage() {
         const to = from && e.shiftKey ? round(add(from, angleSnap(sub(p, from), 45))) : w.p;
         return ed.set({ cursor: to, guides: w.guides, draft: d?.is === "wall" ? { ...d, to } : d });
       }
-      case "room": case "roof": case "area": case "measure": {
+      case "room": case "roof": case "area": case "deck": case "measure": {
         const w = snapPoint(ed.floor, p, { ...o, from: s.tool === "measure" && d?.is === "measure" ? d.a : null }), q = w.p;
         return ed.set({ cursor: q, guides: w.guides, draft: d?.is === "rect" ? { ...d, b: q } : d?.is === "poly" ? { ...d, to: q } : d?.is === "measure" ? { ...d, b: q } : d });
       }
@@ -163,7 +163,7 @@ export function Stage() {
     const c = ed.state.cursor ?? round(p), d = ed.state.draft;
     if (s.tool === "wall") { if (d?.is === "wall") commitWall(ed, d.to, snapPoint(ed.floor, p, snapping(ed, e.altKey)).on); else ed.set({ draft: { is: "wall", chain: [c], to: c, typed: "" } }); }
     else if (s.tool === "room" || s.tool === "roof") { if (d?.is === "rect") commitRect(ed); else ed.set({ draft: { is: "rect", what: s.tool, a: c, b: c, typed: "" } }); }
-    else if (s.tool === "area") { if (d?.is === "poly") { if (dist(c, d.pts[0]) < 12 / s.view.k && d.pts.length > 2) commitPoly(ed); else ed.set({ draft: { ...d, pts: [...d.pts, c] } }); } else ed.set({ draft: { is: "rect", what: "area", a: c, b: c, typed: "" } }); }
+    else if (s.tool === "area" || s.tool === "deck") { if (d?.is === "poly") { if (dist(c, d.pts[0]) < 12 / s.view.k && d.pts.length > 2) commitPoly(ed); else ed.set({ draft: { ...d, pts: [...d.pts, c] } }); } else ed.set({ draft: { is: "rect", what: s.tool, a: c, b: c, typed: "" } }); }
     else if (s.tool === "measure") { if (d?.is === "measure") commitMeasure(ed, d.b); else ed.set({ draft: { is: "measure", a: c, b: c } }); }
     g.current = { is: "tool", at, moved: false };
   };
@@ -221,10 +221,10 @@ export function Stage() {
     if (d?.is === "wall" && x.moved) { commitWall(ed, d.to, snapPoint(ed.floor, p, snapping(ed, e.altKey)).on); if (e.pointerType === "touch") ed.set({ draft: null }); }
     else if (d?.is === "rect" && x.moved) commitRect(ed);
     else if (d?.is === "rect" && d.what === "roof" && !x.moved && coverBuilding(ed, p)) return;
-    else if (d?.is === "rect" && d.what === "area" && !x.moved) ed.set({ draft: { is: "poly", pts: [d.a], to: d.a } });
+    else if (d?.is === "rect" && (d.what === "area" || d.what === "deck") && !x.moved) ed.set({ draft: { is: "poly", what: d.what, pts: [d.a], to: d.a } });
     else if (d?.is === "measure" && x.moved) commitMeasure(ed, d.b);
     else if (d?.is === "opening") placeOpening(ed, d.o);
-    else if (d?.is === "stair") { const id = newId(); ed.change((q) => onFloor(q, ed.floor.id, (f) => ({ ...f, stairs: [...f.stairs, { ...d.s, id }] })), { draft: null, tool: "select", sel: [{ kind: "stair", id }] }); }
+    else if (d?.is === "stair") { const id = newId(); ed.change((q) => onFloor(q, ed.floor.id, (f) => ({ ...f, stairs: [...f.stairs, { ...stairTo(q, f.id, d.s), id }] })), { draft: null, tool: "select", sel: [{ kind: "stair", id }] }); }
     else if (d?.is === "item" && ed.state.placing) placeItem(ed, ed.state.placing, d.i, e.shiftKey);
     else if (ed.state.tool === "label") void dialog.prompt("Label text").then((t) => {
       if (!t?.trim()) return;

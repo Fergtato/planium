@@ -1,5 +1,5 @@
 import { createContext, useContext, useRef, useSyncExternalStore } from "react";
-import type { Area, ItemDef, Item, Opening, OpeningKind, Plan, PlanFull, PlanInfo, Roof, Stair } from "../../shared/plan.ts";
+import type { Area, Deck, ItemDef, Item, Opening, OpeningKind, Plan, PlanFull, PlanInfo, Roof, Stair } from "../../shared/plan.ts";
 import { api, ApiError, message } from "../api";
 import { getPrefs, setPrefs } from "../prefs";
 import { defOf } from "../catalogue/index.ts";
@@ -8,15 +8,15 @@ import type { Pt } from "../geometry/vec.ts";
 import { thumbOf } from "../thumb.ts";
 import { floorOf, polyOf, type Clip, type Sel } from "./ops.ts";
 
-export type Tool = "select" | "wall" | "room" | "door" | "window" | "stair" | "roof" | "area" | "measure" | "label" | "place";
+export type Tool = "select" | "wall" | "room" | "door" | "window" | "stair" | "roof" | "area" | "deck" | "measure" | "label" | "place";
 export type Saving = "saved" | "saving" | "waiting" | "conflict" | "failed";
 /** Where the drawing is looking: the plan point in the middle, and screen pixels to a millimetre. */
 export interface View { cx: number; cy: number; k: number }
 export interface Cut { side: "front" | "side" | "top"; at: number }
 export type Draft =
   | { is: "wall"; chain: Pt[]; to: Pt; typed: string }
-  | { is: "rect"; what: "room" | "roof" | "area"; a: Pt; b: Pt; typed: string }
-  | { is: "poly"; pts: Pt[]; to: Pt }
+  | { is: "rect"; what: "room" | "roof" | "area" | "deck"; a: Pt; b: Pt; typed: string }
+  | { is: "poly"; what: "area" | "deck"; pts: Pt[]; to: Pt }
   | { is: "measure"; a: Pt; b: Pt }
   | { is: "opening"; o: Opening }
   | { is: "stair"; s: Stair }
@@ -34,7 +34,7 @@ export interface EditorState {
   undo: number; redo: number;
   /** Something is being dragged. */
   busy: boolean;
-  door: OpeningKind; window: OpeningKind; stair: Stair["kind"]; roofKind: Roof["kind"]; area: Area["kind"];
+  door: OpeningKind; window: OpeningKind; stair: Stair["kind"]; roofKind: Roof["kind"]; area: Area["kind"]; deck: Deck["kind"];
   /** Roofs are drawn solid and can be picked. */
   roofs: boolean;
   levels: "this" | "upto" | "all"; lift: boolean; walls: "auto" | "up" | "low"; camera: "orbit" | "iso" | "top" | "walk";
@@ -76,7 +76,7 @@ export class Editor {
     this.saved = full.doc;
     this.state = {
       id: full.id, name: full.name, rev: full.rev, plan: pending ?? full.doc, floor: full.doc.floors[0].id, sel: [], hover: null, tool: "select", placing: null, draft: null, guides: [], cursor: null,
-      view: { cx: 0, cy: 0, k: 0 }, mode: "2d", saving: "saved", error: "", undo: 0, redo: 0, busy: false, door: "single", window: "casement", stair: "straight", roofKind: "gable", area: "patio", roofs: false,
+      view: { cx: 0, cy: 0, k: 0 }, mode: "2d", saving: "saved", error: "", undo: 0, redo: 0, busy: false, door: "single", window: "casement", stair: "straight", roofKind: "gable", area: "patio", deck: "deck", roofs: false,
       levels: "upto", lift: false, walls: "auto", camera: "orbit", open: new Set(), cut: null,
     };
     if (pending) this.touch();
@@ -121,6 +121,8 @@ export class Editor {
   undo = () => this.step(this.past, this.future);
   redo = () => this.step(this.future, this.past);
 
+  /** What opens on something: the 3D view knows, as it has the models. */
+  partsOf: (s: Sel) => string[] = () => [];
   /** Opens what's shut, or shuts it if all of it is open. */
   toggle(keys: string[]) { if (!keys.length) return; const open = new Set(this.state.open), shut = keys.every((k) => open.has(k)); for (const k of keys) if (shut) open.delete(k); else open.add(k); this.set({ open }); }
 

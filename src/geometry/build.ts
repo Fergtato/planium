@@ -1,12 +1,14 @@
 import type { Floor, ItemDef, Opening, Plan, Roof, Stair } from "../../shared/plan.ts";
-import { floorBase, SLAB } from "../../shared/plan.ts";
+import { floorBase } from "../../shared/plan.ts";
 import { defOf } from "../catalogue/index.ts";
 import { zOf } from "../editor/ops.ts";
 import { ROOF_THICK, roofEnds, roofFaces, slopeAt } from "./roof.ts";
+import { fabric, stairRails } from "./fabric.ts";
 import { joinery, raise } from "./joinery.ts";
+import { stairRise, stairZ, wallSpan } from "./levels.ts";
 import { solid, type Solid, type V3 } from "./solid.ts";
 import { stairOpening, stairSteps } from "./stairs.ts";
-import { area, dist, sub, turn, unit, type Pt } from "./vec.ts";
+import { add, area, dist, sub, turn, unit, type Pt } from "./vec.ts";
 import { along, shapes, type WallShape } from "./walls.ts";
 import { straight } from "./dims.ts";
 
@@ -126,29 +128,32 @@ export function placeOf(plan: Plan, f: Floor, i: Floor["items"][number], def: It
   };
 }
 
-export interface Piece { name: string; faces: V3[][]; edges: [V3, V3][]; glass?: boolean }
-/** Everything as solids in one space, for files. `only` keeps one floor. */
-export function pieces(plan: Plan, o: { only?: string; roofs?: boolean } = {}): Piece[] {
-  const out: Piece[] = [];
-  plan.floors.forEach((f, n) => {
-    if (o.only && f.id !== o.only) return;
+export interface Piece { name: string; faces: V3[][]; edges: [V3, V3][]; glass?: boolean; /** What it's made of, from three/materials.ts. */ mat: string }
+/** Everything as solids in one space, for files. `only` keeps one floor; `skip` leaves out items that have a real model. */
+export function pieces(plan: Plan, o: { only?: string; roofs?: boolean; skip?: (def: ItemDef) => boolean } = {}): Piece[] {
+  const out: Piece[] = [], several = plan.floors.length > 1 && !o.only;
+  for (const f of plan.floors) {
+    if (o.only && f.id !== o.only) continue;
     const base = o.only ? 0 : floorBase(plan, f.id), s = shapes(f), turns = corners(f);
-    const put = (name: string, x: Solid, z = 0, glass = false) => { const lift = (p: V3): V3 => [p[0], p[1], p[2] + z + base]; if (x.faces.length) out.push({ name: plan.floors.length > 1 && !o.only ? `${f.name} ${name}` : name, faces: x.faces.map((q) => q.map(lift)), edges: x.edges.map(([a, b]) => [lift(a), lift(b)]), glass }); };
-    for (const w of s.walls.values()) put("Wall", wallSolid(w, f.openings, w.wall.h ?? f.height, turns));
-    for (const j of s.joints) if (Math.abs(area(j)) > 1) put("Wall", raise(j, 0, f.height, false));
-    for (const x of f.openings) { const w = s.walls.get(x.wall); if (!w) continue; const { body, glass } = openingSolid(w, x); put("Opening", body); put("Glass", glass, 0, true); }
-    // Under a ground floor, a thin plate; above, the real thickness.
-    for (const p of s.outer.filter((q) => Math.abs(area(q)) > 1e5)) put("Floor", raise(p, n && !o.only ? -SLAB : -50, 0, false));
-    for (const x of f.stairs) put("Stairs", stairSolid(x, f.height + SLAB));
+    const put = (name: string, mat: string, x: Solid, z = 0, glass = false) => { const lift = (p: V3): V3 => [p[0], p[1], p[2] + z + base]; if (x.faces.length) out.push({ name: several ? `${f.name} ${name}` : name, mat, faces: x.faces.map((q) => q.map(lift)), edges: x.edges.map(([a, b]) => [lift(a), lift(b)]), glass }); };
+    for (const w of s.walls.values()) { const { foot, h } = wallSpan(f, w); put("Wall", "wall", wallSolid(w, f.openings, h, turns)); if (foot < 0) put("Wall", "wall", raise(w.poly, foot, 0)); }
+    for (const j of s.joints) if (Math.abs(area(j)) > 1) {
+      const c = j.reduce((a, q) => add(a, q, 1 / j.length), [0, 0] as Pt), by = [...s.walls.values()].filter((w) => Math.min(dist(w.a, c), dist(w.b, c)) < w.wall.t * 1.5 + 50).map((w) => wallSpan(f, w));
+      put("Wall", "wall", raise(j, Math.min(0, ...by.map((w) => w.foot)), by.map((w) => w.h).sort((a, b) => b - a)[Math.min(1, by.length - 1)] ?? f.height, false));
+    }
+    for (const x of f.openings) { const w = s.walls.get(x.wall); if (!w) continue; const { body, glass } = openingSolid(w, x); put("Opening", "frame", body); put("Glass", "glass", glass, 0, true); }
+    for (const x of fabric(plan, f)) put({ slab: "Floor", floor: "Floor finish", deck: "Platform", rail: "Railing", ceiling: "Ceiling" }[x.kind], x.mat, x.solid, 0, !!x.glass);
+    for (const x of f.stairs) { const rise = stairRise(plan, f, x), z = stairZ(f, x); put("Stairs", "tread", stairSolid(x, rise), z); if (x.rail) put("Railing", "powder", join(stairRails(x, rise)), z); }
     for (const i of f.items) {
-      if (i.roof && !o.roofs) continue;
-      const def = defOf(plan, i), at = placeOf(plan, f, i, def), flip = !!i.mirror;
+      const def = defOf(plan, i);
+      if ((i.roof && !o.roofs) || o.skip?.(def)) continue;
+      const at = placeOf(plan, f, i, def), flip = !!i.mirror;
       for (const glassy of [false, true]) {
         const sol = join(def.parts.filter((p) => (p.tone === "glass") === glassy).map(solid));
-        put(i.name || def.name, { faces: sol.faces.map((q) => { const m = q.map(at); return flip ? m.reverse() : m; }), edges: sol.edges.map(([a, b]) => [at(a), at(b)]) }, 0, glassy);
+        put(i.name || def.name, glassy ? "glass" : "light", { faces: sol.faces.map((q) => { const m = q.map(at); return flip ? m.reverse() : m; }), edges: sol.edges.map(([a, b]) => [at(a), at(b)]) }, 0, glassy);
       }
     }
-    if (o.roofs) for (const r of plan.roofs) if (r.floor === f.id) { const { cover, ends } = roofSolid(r); put("Roof", cover, f.height); put("Gable", ends, f.height); }
-  });
+    if (o.roofs) for (const r of plan.roofs) if (r.floor === f.id) { const { cover, ends } = roofSolid(r), z = r.z ?? f.height; put("Roof", "roof", cover, z); put("Gable", "wall", ends, z); }
+  }
   return out;
 }
