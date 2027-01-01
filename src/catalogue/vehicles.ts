@@ -68,6 +68,8 @@ export const vehicles: Raw[] = [
   vehicle("car-sports", "Sports car", { w: 1900, l: 4520, h: 1290, wheel: 690, tyre: 295, clear: 110, belt: 830, axles: [1240, -1210], cabin: [0.18, 0.72], taper: 0.64 }, "porsche 911 coupe supercar"),
   vehicle("car-roadster", "Small roadster", { w: 1735, l: 3915, h: 1230, wheel: 610, tyre: 205, clear: 135, belt: 820, axles: [1200, -1110], cabin: [0.27, 0.6], taper: 0.7 }, "mazda mx-5 miata convertible sports"),
   vehicle("car-classic", "Classic car", { w: 1600, l: 4100, h: 1400, wheel: 620, tyre: 165, clear: 170, belt: 900, axles: [1250, -1150], cabin: [0.14, 0.66], taper: 0.8, r: 180 }, "vintage old project"),
+  vehicle("car-e30", "BMW E30", { w: 1790, l: 4417, h: 1380, wheel: 610, tyre: 195, clear: 215, belt: 915, axles: [1418, -1152], cabin: [0.18, 0.7], taper: 0.74, r: 120 }, "3 series 325i m3 coupe 1980s classic"),
+  vehicle("car-land-cruiser", "Toyota Land Cruiser 80", { w: 2130, l: 4940, h: 1855, wheel: 790, tyre: 265, clear: 430, belt: 1170, axles: [1530, -1320], cabin: [0.02, 0.69], taper: 0.85, r: 130 }, "4x4 off-road 80 series suv overland"),
   item("van-panel", "Panel van", 1950, 5300, 1970, van(1950, 5300, 1970, 690, 200, 0.2), { tags: "car vehicle parking transit custom transporter work" }),
   item("van-large", "Large van, high roof", 2020, 5960, 2700, van(2020, 5960, 2700, 720, 220, 0.18), { tags: "car vehicle parking sprinter ducato crafter" }),
   item("campervan", "Campervan, high roof", 2020, 5960, 2790, [...van(2020, 5960, 2700, 720, 220, 0.18), ...camperRoof(5960, 2700), box(1005, -300, 1300, 10, 1000, 500, { ...glass, no2d: true })], { tags: "car vehicle parking motorhome conversion sprinter ducato crafter solar rv" }),

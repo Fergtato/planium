@@ -2,6 +2,8 @@ import type { Part } from "../../shared/plan.ts";
 import { ball, box, cabinet, cone, cyl, dim, glass, hi, item, legs, rod, row, slab, under, type Raw } from "./kit.ts";
 
 const T = 40;
+/** Four walls round a hollow. */
+const rim = (x: number, y: number, z: number, w: number, d: number, h: number, t: number): Part[] => [...[-1, 1].map((i) => box(x, y + i * (d / 2 - t / 2), z, w, t, h, under)), ...[-1, 1].map((i) => box(x + i * (w / 2 - t / 2), y, z, t, d - 2 * t, h, under))];
 /** A kitchen base unit with its worktop. */
 const base = (id: string, name: string, w: number, cols: number, rows: number, extra: Part[] = [], tags = ""): Raw => item(id, name, w, 620, 900, [box(0, -30, 0, w, 540, 100, under), ...cabinet(w, 600, 100, 760, cols, rows).map((p) => ({ ...p, y: p.y - 10 })), box(0, 0, 900 - T, w, 620, T), ...extra], { back: true, tops: [900], tags: `kitchen cabinet cupboard worktop ${tags}` });
 const bed = (id: string, name: string, w: number, l: number, two: boolean): Raw => item(id, name, w + 60, l + 100, 1050, [
@@ -11,7 +13,7 @@ const bed = (id: string, name: string, w: number, l: number, two: boolean): Raw 
 const chair = (id: string, name: string): Raw => item(id, name, 450, 520, 820, [slab(0, 15, 430, 450, 450, 40, 50, hi), slab(0, -240, 470, 430, 40, 350, 15), ...legs(420, 440, 430, 35, 0).map((p) => ({ ...p, y: p.y + 15 })), box(0, 250, 440, 60, 20, 20, dim)], { tags: "dining kitchen seat" });
 const table = (id: string, name: string, w: number, d: number, seats: number): Raw => {
   const side = Math.floor(seats / 2) - (seats > 4 ? 1 : 0), ends = seats - side * 2;
-  const c = (x: number, y: number, turn: number): Part[] => { const [s, k] = [Math.sin((turn * Math.PI) / 180), Math.cos((turn * Math.PI) / 180)]; return [slab(x, y, 430, 440, 440, 40, 50, { turn }), box(x + s * 200, y - k * 200, 470, 430, 40, 350, { turn })]; };
+  const c = (x: number, y: number, turn: number): Part[] => { const [s, k] = [Math.sin((turn * Math.PI) / 180), Math.cos((turn * Math.PI) / 180)]; return [slab(x, y, 430, 440, 440, 40, 50, { turn }), ...[[-190, -190], [190, -190], [190, 190], [-190, 190]].map(([i, j]) => box(x + i, y + j, 0, 35, 35, 430, under)), box(x + s * 200, y - k * 200, 470, 430, 40, 350, { turn })]; };
   const W = w + (ends ? 640 : 0), D = d + 640;
   return item(id, name, W, D, 820, [
     slab(0, 0, 715, w, d, 35, 40), ...legs(w, d, 715, 70, 60),
@@ -32,7 +34,7 @@ export const home: Raw[] = [
   item("fridge-american", "American fridge freezer", 910, 740, 1780, cabinet(910, 740, 0, 1780, 2, 1), { back: true, tags: "kitchen appliance side by side" }),
   item("dishwasher", "Dishwasher", 600, 600, 850, cabinet(600, 600, 0, 850, 1, 1), { back: true, tops: [850], tags: "kitchen appliance" }),
   ...["Washing machine", "Tumble dryer"].map((n) => item(n === "Washing machine" ? "washer" : "dryer", n, 600, 600, 850, [box(0, -5, 0, 600, 590, 850), rod("y", 0, 295, 220, 400, 10, { ...hi, no2d: true }), box(0, 295, 730, 560, 10, 90, { ...hi, no2d: true }), cyl(0, 0, 849, 380, 1, dim)], { back: true, tops: [850], tags: "laundry utility appliance" })),
-  item("utility-sink", "Utility sink", 600, 500, 1150, [box(0, 0, 600, 600, 500, 300, hi), box(0, 10, 899, 500, 380, 1, dim), ...legs(600, 500, 600, 40, 20), cyl(0, -200, 900, 30, 250), rod("y", 0, -130, 1110, 25, 160)], { back: true, tags: "laundry workshop basin tap" }),
+  item("utility-sink", "Utility sink", 600, 500, 1150, [box(0, 0, 600, 600, 500, 30, hi), ...rim(0, 0, 630, 600, 500, 270, 40).map((p) => ({ ...p, no2d: undefined })), ...legs(600, 500, 600, 40, 20), cyl(0, -200, 900, 30, 250), rod("y", 0, -130, 1110, 25, 160)], { back: true, tags: "laundry workshop basin tap" }),
   item("microwave", "Microwave", 500, 380, 290, [box(0, 0, 0, 500, 380, 290, hi)], { on: "top", tags: "kitchen appliance" }),
   item("coffee-machine", "Coffee machine", 300, 400, 400, [box(0, 0, 0, 300, 400, 60), box(0, -80, 60, 300, 240, 340, hi), box(0, 60, 280, 260, 200, 90), rod("y", 0, 170, 240, 60, 60)], { on: "top", tags: "kitchen espresso" }),
   table("dining-4", "Dining table for 4", 1200, 800, 4), table("dining-6", "Dining table for 6", 1800, 900, 6), table("dining-8", "Dining table for 8", 2200, 1000, 8),
@@ -43,7 +45,7 @@ export const home: Raw[] = [
   wardrobe(1000, 2), wardrobe(1500, 3), wardrobe(2000, 4),
   item("toilet", "Toilet", 380, 660, 800, [box(0, -240, 380, 380, 180, 420), slab(0, 90, 0, 250, 460, 380, 100, under), slab(0, 90, 380, 370, 480, 45, 180, hi), box(0, -329, 400, 200, 2, 40, under)], { back: true, tags: "bathroom wc loo" }),
   item("basin", "Basin unit", 600, 460, 850, [box(0, -5, 0, 560, 430, 700), slab(0, 0, 700, 600, 460, 150, 40, hi), slab(0, 30, 849, 460, 300, 1, 100, dim)], { back: true, tags: "bathroom sink vanity" }),
-  item("bath", "Bath", 1700, 750, 560, [slab(0, 0, 0, 1700, 750, 560, 40), slab(0, 0, 559, 1560, 610, 1, 220, hi)], { back: true, tags: "bathroom tub" }),
+  item("bath", "Bath", 1700, 750, 650, [slab(0, 0, 0, 1700, 750, 130, 40), ...rim(0, 0, 130, 1700, 750, 430, 70), slab(0, 0, 130, 1560, 610, 20, 220, { ...hi }), box(550, -338, 560, 220, 40, 90, hi)], { back: true, tags: "bathroom tub" }),
   item("shower", "Shower", 900, 900, 2035, [slab(0, 0, 0, 900, 900, 60, 20, hi), box(0, 445, 60, 900, 10, 1940, glass), box(445, 0, 60, 10, 880, 1940, glass), cyl(0, 0, 60, 90, 2, dim), rod("y", 0, -300, 2010, 25, 300), cyl(0, -160, 1995, 220, 15, hi)], { back: true, tags: "bathroom cubicle" }),
   item("shower-walkin", "Walk-in shower", 1400, 800, 2035, [slab(0, 0, 0, 1400, 800, 40, 20, hi), box(-200, 395, 40, 1000, 10, 1960, glass), box(-300, 0, 40, 60, 500, 1, dim), rod("y", -400, -250, 2010, 25, 300), cyl(-400, -110, 1995, 250, 15, hi)], { back: true, tags: "bathroom" }),
   item("towel-rail", "Towel rail", 500, 100, 1200, [box(0, -5, 0, 60, 90, 30, under), box(0, 49, 600, 440, 2, 10, under), ...[-1, 1].map((i) => cyl(i * 235, 20, 0, 30, 1200)), ...row(9, 1150, (v) => rod("x", 0, 20, 600 + v - 10, 20, 470, hi))], { on: "wall", z: 500, tags: "bathroom radiator heated" }),
@@ -59,4 +61,7 @@ export const home: Raw[] = [
   item("treadmill", "Treadmill", 850, 1900, 1400, [box(0, 0, 0, 850, 1900, 160), box(0, 60, 160, 520, 1600, 4, hi), box(-370, 700, 160, 60, 100, 1150), box(370, 700, 160, 60, 100, 1150), box(0, 720, 1250, 800, 220, 150)], { tags: "gym fitness running" }),
   item("weight-bench", "Weight bench and rack", 1300, 1500, 1300, [...[-1, 1].flatMap((i) => [box(i * 550, -450, 0, 70, 600, 60), box(i * 550, -550, 60, 70, 70, 1240)]), box(0, -550, 200, 1030, 50, 60, under), slab(0, 200, 380, 300, 1100, 80, 40, hi), box(0, 200, 0, 60, 1000, 380, under), rod("x", 0, -500, 1050, 30, 1300), ...[-1, 1].map((i) => rod("x", i * 625, -500, 850, 430, 50, dim)), box(0, 749, 380, 60, 2, 40, dim)], { tags: "gym fitness squat" }),
   item("fireplace", "Fireplace", 1400, 350, 1200, [box(0, -25, 0, 1300, 300, 1130), box(0, 0, 1130, 1400, 350, 70), box(0, 126, 100, 700, 2, 650, { ...hi, no2d: true })], { back: true, tops: [1200], tags: "mantel living room" }),
+  ...([["railing-glass", "Glass balustrade"], ["railing-steel", "Steel railing"], ["railing-cable", "Cable railing"], ["banister", "Wooden banister"]] as const).map(([id, name]) => item(id, `${name}, 2 m`, 2000, 80, 1100, [box(0, 0, 1040, 2000, 80, 60, hi), ...[-960, 0, 960].map((x) => box(x, 0, 0, 80, 60, 1040, under)), ...(id === "railing-glass" ? [box(0, 0, 80, 1900, 12, 940, glass)] : row(id === "railing-cable" ? 1 : 17, 1900, (x) => box(x, 0, 80, 20, 20, 960, under)))], { tags: "banister balustrade railing handrail stairs landing mezzanine spindles" })),
+  item("handrail-wall", "Wall handrail, 2 m", 2000, 90, 80, [box(0, 20, 30, 2000, 50, 50, hi), ...[-800, 0, 800].map((x) => box(x, -10, 0, 40, 70, 40, under))], { on: "wall", z: 900, tags: "banister stairs rail" }),
+  item("sauna-indoor", "Indoor sauna, 2 people", 1500, 1200, 1950, [box(0, 0, 0, 1500, 1200, 90), box(0, 0, 1870, 1500, 1200, 80, hi), box(0, -585, 90, 1500, 30, 1780, under), box(-735, 0, 90, 30, 1140, 1780, under), box(735, 0, 90, 30, 1140, 1780, under), box(0, 585, 90, 1440, 20, 1780, { ...glass, no2d: true }), box(0, -300, 480, 1440, 500, 50, under)], { back: true, tags: "sauna infrared spa wellness cabin" }),
 ];
