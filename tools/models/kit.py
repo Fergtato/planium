@@ -268,7 +268,10 @@ def tube(pts, dia, bend=0, seg=None, ends=True, flat=None):
     up = np.array([0, 0, 1.]) if abs(T[0][2]) < .9 else np.array([0, 1., 0]); rings = []
     N = np.cross(T[0], up); N /= np.linalg.norm(N)
     for i, (p, t) in enumerate(zip(P, T)):
-        N = N - t * (N @ t); N /= np.linalg.norm(N); B = np.cross(t, N); k = 1.0
+        # Turned in two halves, so a square corner can't leave it pointing nowhere.
+        for h in ((T[i - 1] + t) if i else t, t):
+            if np.linalg.norm(h) > 1e-6: h = h / np.linalg.norm(h); N = N - h * (N @ h); N /= np.linalg.norm(N)
+        B = np.cross(t, N); k = 1.0
         if 0 < i < len(P) - 1:
             a, b = P[i] - P[i - 1], P[i + 1] - P[i]; c = float(a @ b) / (np.linalg.norm(a) * np.linalg.norm(b)); k = 1 / max(.5, math.sqrt((1 + c) / 2))
         rings.append([p + (N * math.cos(q) * dia / 2 * k + B * math.sin(q) * (flat or dia) / 2) for q in np.linspace(0, 2 * math.pi, seg, endpoint=False)])

@@ -35,7 +35,7 @@ def conifer(m):
 
 
 @model("bush")
-def bush(m): rng = np.random.default_rng(3); L = [((0, 0, 400), (880, 880, 740)), ((-210, 130, 560), (520, 520, 560)), ((230, -120, 540), (500, 520, 560)), ((60, 260, 420), (460, 420, 480))]; m.add("leaf", *[clump(rng, c, s, .1) for c, s in L]); m.add("leaves", scatter(rng, L, 2400, 62)); m.add("bark", spar((0, 0, 0), (0, 0, 200), 50))
+def bush(m): rng = np.random.default_rng(3); L = [((0, 0, 400), (880, 880, 740)), ((-210, 130, 560), (520, 520, 560)), ((230, -120, 540), (500, 520, 560)), ((60, 260, 420), (460, 420, 480))]; m.add("leaf", *[clump(rng, c, s, .1) for c, s in L]); m.add("leaves", scatter(rng, L, 4200, 74)); m.add("bark", spar((0, 0, 0), (0, 0, 200), 50))
 
 
 @model("hedge")
@@ -87,7 +87,7 @@ def chain(m):
             a, b = max(0, c), min(W, c + H)
             if b - a < 10: continue
             p, q = (a, a - c), (b, b - c); pts = [(-W / 2 + (x if sgn > 0 else W - x), sgn * 2, 85 + z) for x, z in (p, q)]; i = len(v); nz = 3.2; v += [(pts[0][0], pts[0][1], pts[0][2] - nz), (pts[1][0], pts[1][1], pts[1][2] - nz), (pts[1][0], pts[1][1], pts[1][2] + nz), (pts[0][0], pts[0][1], pts[0][2] + nz)]; f += [[i, i + 1, i + 2, i + 3], [i + 3, i + 2, i + 1, i]]
-    s = Solid(v, f); s.ink = Lines([[v[k], v[k + 1]] for k in range(0, len(v), 8)]); m.add("steel", s); m.add("concrete", box(0, 0, 0, 100, 100, 6, 0).no_ink()); m.keep = [60, 50, 100]
+    s = Solid(v, f); s.ink = Lines([[v[k], v[k + 1]] for k in range(0, len(v), 8)]); m.add("steel", s); m.add("concrete", *[box(i * (w / 2 - 50), 0, 0, 100, 100, 6, 0) for i in (-1, 1)]); m.keep = [60, 50, 100]
 
 
 @model("fence-rail")
@@ -218,7 +218,7 @@ def firepit(m):
 
 @model("hot-tub")
 def tub(m):
-    w = 2100; m.add("cedar", *[box(x, j * (w / 2 - 20), 40, w / 18 - 4, 24, 780, 2) for x in rows(18, w - 60) for j in (-1, 1)], *[box(i * (w / 2 - 20), y, 40, 24, w / 18 - 4, 780, 2) for y in rows(18, w - 60) for i in (-1, 1)]); m.add("dark", box(0, 0, 0, w - 80, w - 80, 60, 0)); m.add("marble", tray(0, 0, 100, w, w, 800, 190, 260, 160, 110, 10, 10)); m.add("water", slab(0, 0, 700, 1560, 1560, 20, 180, 0, 10)); m.add("marble", *[slab(x, y, 300, a, b, 250, 90, 20) for x, y, a, b in ((-560, 0, 380, 1000), (560, 0, 380, 1000), (0, -560, 1000, 380))]); m.add("chrome", *[cyl(math.cos(a) * 770, math.sin(a) * 770, 560, 50, 12).no_ink() for a in np.linspace(0, 6.283, 13)[:-1]], *[lathe(i * 700, j * 700, 898, [(0, 0), (60, 0), (64, 12), (0, 16)], 28) for i, j in corners(2, 2)][:2]); m.add("charcoal", *[cushion(x, -900, 890, 260, 130, 60, 26, .1) for x in (-420, 420)] if False else []); m.add("picture", box(0, 960, 899, 170, 90, 4, 2)); m.keep = [500, 500, 300]
+    w = 2100; m.add("cedar", *[box(x, j * (w / 2 - 20), 40, w / 18 - 4, 24, 780, 2) for x in rows(18, w - 60) for j in (-1, 1)], *[box(i * (w / 2 - 20), y, 40, 24, w / 18 - 4, 780, 2) for y in rows(18, w - 60) for i in (-1, 1)]); m.add("dark", box(0, 0, 0, w - 80, w - 80, 60, 0)); m.add("marble", tray(0, 0, 100, w - 90, w - 90, 720, 150, 240, 160, 110, 0, 10), cut(slab(0, 0, 800, w, w, 100, 260, 40, 10), slab(0, 0, 700, w - 380, w - 380, 300, 190, 0, 10))); m.add("water", slab(0, 0, 700, 1560, 1560, 20, 180, 0, 10)); m.add("marble", *[slab(x, y, 300, a, b, 250, 90, 20) for x, y, a, b in ((-560, 0, 380, 1000), (560, 0, 380, 1000), (0, -560, 1000, 380))]); m.add("chrome", *[cyl(math.cos(a) * 770, math.sin(a) * 770, 560, 50, 12).no_ink() for a in np.linspace(0, 6.283, 13)[:-1]], *[lathe(i * 700, j * 700, 898, [(0, 0), (60, 0), (64, 12), (0, 16)], 28) for i, j in corners(2, 2)][:2]); m.add("charcoal", *[cushion(x, -900, 890, 260, 130, 60, 26, .1) for x in (-420, 420)] if False else []); m.add("picture", box(0, 960, 899, 170, 90, 4, 2)); m.keep = [500, 500, 300]
 
 
 @model("bin")

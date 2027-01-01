@@ -44,14 +44,14 @@ class Car:
         def ring(k, drop=0, out=0):
             # From the base of the windows (k = 0) to the top of them (k = 1), curving a little.
             b = math.sin(k * math.pi / 2) * .25 + k * .75; f, r = g["f0"] + (g["f1"] - g["f0"]) * k, g["r0"] + (g["r1"] - g["r0"]) * (k ** g.get("rc", 1)); w = self.X * (g["w0"] + (g["w1"] - g["w0"]) * b) - inset - out; f += inset * 1.3 + out; r -= inset * 1.3 + out
-            pts = rounded(2 * w, r - f, self.rc - min(inset, self.rc * .5), n, 0, self.y((f + r) / 2)); L = []
+            pts = rounded(2 * w, r - f, min(self.rc - min(inset, self.rc * .5), (r - f) * .44), n, 0, self.y((f + r) / 2)); L = []
             for x, y in pts:
                 q = (x / w) ** 2; L.append((x, y - (self.bow * q if y > self.y((f + r) / 2) else -self.bowr * q), 0))
             return L
-        zt = H - self.ghr
+        zt = H - self.ghr; in_ = min(330, max(40, (g["r1"] - g["f1"]) * .5 - self.ghr * 1.3 - 60)); first = min(130, in_ * .45)
         for k in np.linspace(0, 1, 7): rings.append([(x, y, z0 - 30 + (zt - z0 + 30) * k) for x, y, _ in ring(k)])
         for k in np.linspace(0, math.pi / 2, 6)[1:]: rings.append([(x, y, zt + self.ghr * .8 * math.sin(k)) for x, y, _ in ring(1, 0, self.ghr * 1.3 * (1 - math.cos(k)))])
-        rings.append([(x, y, H - self.ghr * .08) for x, y, _ in ring(1, 0, self.ghr * 1.3 + 130)]); rings.append([(x * 1, y, H) for x, y, _ in ring(1, 0, self.ghr * 1.3 + 330)])
+        rings.append([(x, y, H - self.ghr * .08) for x, y, _ in ring(1, 0, self.ghr * 1.3 + first)]); rings.append([(x * 1, y, H) for x, y, _ in ring(1, 0, self.ghr * 1.3 + in_)])
         return coat(loft(rings, smooth=45), "paint")
 
     def build(self):
@@ -60,7 +60,7 @@ class Car:
         for u in self.ax:
             for i in (-1, 1):
                 c = cyl(0, 0, 0, 2 * r, self.archw + 60, "x", 0, 48); c.move(i * (X - self.archw / 2 + 30), self.y(u), self.tyre / 2 - r + 12); cuts.append(coat(c, "black"))
-        u0, u1 = self.inside; hw = X * g["w0"] - 62
+        cuts += [coat(q, "dark") for q in getattr(self, "more", [])]; u0, u1 = self.inside; hw = X * g["w0"] - 62
         cuts.append(coat(prism("z", rounded(2 * hw, u1 - u0, 90, 4, 0, self.y((u0 + u1) / 2)), self.sill + 70, 3000), "dark"))
         body = cut(body, *cuts)
         shell, panes, glass = None, [], None
@@ -77,12 +77,13 @@ class Car:
         self.body, self.shell = body, shell; self.whole = body
         for n, door in enumerate(self.doors):
             pts = [(self.y(u), z) for u, z in door["pts"]]
-            for i in (-1, 1):
+            for i in door.get("sides", (-1, 1)):
                 mk = lambda by: prism("x", fillet(shrink(pts, by), door.get("r", 40)), i * (X - 175), i * (X + 90)); mk2 = lambda by: prism("x", fillet(shrink(pts, by), door.get("r", 40)), i * X * .42, i * (X + 90))
                 side = []; part = cut(self.body, coat(mk(3.5), "dark"), op="INTERSECT"); side.append(part); self.body = cut(self.body, coat(mk(0), "black"))
                 if self.shell is not None and door.get("frame", True): side.append(cut(self.shell, coat(mk2(3.5), "dark"), op="INTERSECT")); self.shell = cut(self.shell, coat(mk2(0), "black"))
                 front = max(p[0] for p in pts); hx = i * (self.half(self.L / 2 - front) - 25)
-                with m.hinge(f"{'right' if i > 0 else 'left'} {'front' if n == 0 and len(self.doors) > 1 else 'rear' if n else ''} door".replace("  ", " "), (hx, front - 6, 0), (0, 0, 1), i * -62):
+                name = f"{'right' if i > 0 else 'left'} {'front' if n == 0 and len(self.doors) > 1 else 'rear' if n else ''} door".replace("  ", " ")
+                with (m.slide("sliding door", (i * .09, -1, 0), door["slide"]) if "slide" in door else m.hinge(name, (hx, front - 6, 0), (0, 0, 1), i * 62)):
                     self.groups_[(n, i)] = m.now
                     m.add("paint", *side); m.add("tint", *[s for w, j, s in glass or [] if j == i and w.get("door") == n])
                     hu, hz = door["handle"]; x = self.touch(part, hu, hz, i); m.add(self.trim, box(x + i * 8, self.y(hu), hz - 14, 20, 150, 28, 6, 2)); m.add("black", box(x - i * 60, self.y(hu) + 300, hz - 120, 60, 500, 60, 15, 2))
