@@ -12,6 +12,7 @@ export type Tool = "select" | "wall" | "room" | "door" | "window" | "stair" | "r
 export type Saving = "saved" | "saving" | "waiting" | "conflict" | "failed";
 /** Where the drawing is looking: the plan point in the middle, and screen pixels to a millimetre. */
 export interface View { cx: number; cy: number; k: number }
+export interface Cut { side: "front" | "side" | "top"; at: number }
 export type Draft =
   | { is: "wall"; chain: Pt[]; to: Pt; typed: string }
   | { is: "rect"; what: "room" | "roof" | "area"; a: Pt; b: Pt; typed: string }
@@ -37,6 +38,10 @@ export interface EditorState {
   /** Roofs are drawn solid and can be picked. */
   roofs: boolean;
   levels: "this" | "upto" | "all"; lift: boolean; walls: "auto" | "up" | "low"; camera: "orbit" | "iso" | "top" | "walk";
+  /** Doors, drawers and lids that are open. Only how it's being looked at, never part of the plan. */
+  open: ReadonlySet<string>;
+  /** The building cut open, and how far in. */
+  cut: Cut | null;
 }
 
 const localKey = (id: string) => `planium.unsaved.${id}`;
@@ -72,7 +77,7 @@ export class Editor {
     this.state = {
       id: full.id, name: full.name, rev: full.rev, plan: pending ?? full.doc, floor: full.doc.floors[0].id, sel: [], hover: null, tool: "select", placing: null, draft: null, guides: [], cursor: null,
       view: { cx: 0, cy: 0, k: 0 }, mode: "2d", saving: "saved", error: "", undo: 0, redo: 0, busy: false, door: "single", window: "casement", stair: "straight", roofKind: "gable", area: "patio", roofs: false,
-      levels: "upto", lift: false, walls: "auto", camera: "orbit",
+      levels: "upto", lift: false, walls: "auto", camera: "orbit", open: new Set(), cut: null,
     };
     if (pending) this.touch();
   }
@@ -115,6 +120,9 @@ export class Editor {
   }
   undo = () => this.step(this.past, this.future);
   redo = () => this.step(this.future, this.past);
+
+  /** Opens what's shut, or shuts it if all of it is open. */
+  toggle(keys: string[]) { if (!keys.length) return; const open = new Set(this.state.open), shut = keys.every((k) => open.has(k)); for (const k of keys) if (shut) open.delete(k); else open.add(k); this.set({ open }); }
 
   select(sel: Sel[]) { this.set({ sel }); }
   use(tool: Tool, placing: ItemDef | null = null) { this.set({ tool, placing, draft: null, guides: [], hover: null, ...(tool === "select" ? {} : { sel: [] }) }); }

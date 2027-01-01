@@ -1,4 +1,4 @@
-import type { Floor, Wall } from "../../shared/plan.ts";
+import type { Floor, RoomName, Wall } from "../../shared/plan.ts";
 import { add, area, cross, dist, dot, heart, inside, meet, normal, sub, unit, type Pt } from "./vec.ts";
 
 /*
@@ -25,6 +25,8 @@ export interface Room {
   /** Square millimetres, inside faces. */
   area: number;
   at: Pt; name: string; nameId?: string;
+  /** What's kept about it: its level, ceiling and floor finish. */
+  info?: RoomName;
   walls: string[];
 }
 export interface Shapes { walls: Map<string, WallShape>; joints: Pt[][]; rooms: Room[]; outer: Pt[][] }
@@ -111,7 +113,7 @@ function build(floor: Floor): Shapes {
   for (const r of rooms) {
     r.at = heart(r.poly, r.holes);
     const name = floor.rooms.find((m) => !taken.has(m.id) && inside([m.x, m.y], r.poly) && !r.holes.some((h) => inside([m.x, m.y], h)));
-    if (name) { taken.add(name.id); r.name = name.name; r.nameId = name.id; }
+    if (name) { taken.add(name.id); r.name = name.name; r.nameId = name.id; r.info = name; }
   }
   return { walls, joints, rooms, outer };
 }

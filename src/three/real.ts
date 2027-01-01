@@ -51,10 +51,11 @@ export function madeOf(col: Float32Array, surf: Uint8Array, name: string, from: 
     surf[i * 4] = m.rough * 255; surf[i * 4 + 1] = m.metal * 255; surf[i * 4 + 2] = LAYERS.indexOf(m.layer); surf[i * 4 + 3] = (m.glow ?? 0) * 255;
   }
 }
-/** A whole geometry of one material. */
-export function cover(g: BufferGeometry, name: string): BufferGeometry {
-  const n = g.getAttribute("position").count, col = new Float32Array(n * 4), surf = new Uint8Array(n * 4);
+/** A whole geometry of one material. `tinted` keeps the colours it already has. */
+export function cover(g: BufferGeometry, name: string, tinted = false): BufferGeometry {
+  const n = g.getAttribute("position").count, col = new Float32Array(n * 4), surf = new Uint8Array(n * 4), own = tinted ? g.getAttribute("color") : null;
   madeOf(col, surf, name, 0, n);
+  if (own) for (let i = 0; i < n; i++) { col[i * 4] = own.getX(i); col[i * 4 + 1] = own.getY(i); col[i * 4 + 2] = own.getZ(i); }
   g.setAttribute("color", new BufferAttribute(col, 4));
   g.setAttribute("surf", new BufferAttribute(surf, 4, true));
   return g;

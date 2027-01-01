@@ -141,6 +141,11 @@ input.pl-dimedit { width: 84px; border-color: var(--accent); outline: none; }
 .pl-dimedit.is-plain { cursor: default; border-color: transparent; background: var(--bg-000); color: var(--ink-200); pointer-events: none; }
 @media (hover: hover) { button.pl-dimedit:hover { border-color: var(--ink-300); } }
 .pl-tip { position: absolute; padding: var(--space-1) var(--space-2); border: 1px solid var(--pop-line); border-radius: var(--radius-sm); background: var(--pop-bg); color: var(--ink-100); font: var(--text-data); white-space: nowrap; pointer-events: none; }
+/* The cross in the middle while walking with the mouse, and what it would open. */
+.pl-aim { position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none; }
+.pl-aim i { grid-area: 1 / 1; width: 6px; height: 6px; border: 1.5px solid var(--ink-100); border-radius: var(--radius-sm); background: var(--bg-000); }
+.pl-aim.is-near i { background: var(--accent); }
+.pl-aim span { grid-area: 1 / 1; display: inline-flex; align-items: center; gap: var(--space-2); padding: var(--space-1) var(--space-3); border-radius: var(--radius-md); font: var(--text-body-sm); transform: translateY(34px); }
 .pl-tip b { color: var(--accent); font-weight: inherit; }
 @keyframes pl-in { from { opacity: 0; } }
 @keyframes pl-rise { from { opacity: 0; transform: translateY(4px); } }

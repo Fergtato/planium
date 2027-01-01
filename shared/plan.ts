@@ -82,7 +82,17 @@ export const openingSchema = z.object({
   /** Opens to the other side of the wall / hinged at the other end. */
   flip: z.boolean().optional(), hinge: z.boolean().optional(),
 });
-export const roomSchema = z.object({ id, x: mm, y: mm, name: text });
+export const FINISHES = ["wood", "concrete", "tile", "carpet", "epoxy"] as const;
+export const roomSchema = z.object({
+  id, x: mm, y: mm, name: text,
+  /** How far its floor is above (or below) the rest of this level. */
+  level: mm.min(-5000).max(5000).optional(),
+  /** From its own floor to its ceiling. Left out: the level's. */
+  ceiling: size.min(1500).max(20000).optional(),
+  /** No floor here: it looks down into the room below. */
+  open: z.boolean().optional(),
+  finish: z.enum(FINISHES).optional(),
+});
 export const itemSchema = z.object({
   id, def: id, x: mm, y: mm, z: mm.optional(), rot: deg, w: size, d: size, h: size,
   mirror: z.boolean().optional(), locked: z.boolean().optional(), group: id.optional(), name: text.optional(),
@@ -95,7 +105,16 @@ export const stairSchema = z.object({
   id, kind: z.enum(["straight", "l", "u", "spiral"]), x: mm, y: mm, rot: deg,
   /** Width of a flight, and the footprint's length (spiral: its diameter is w). */
   w: size, l: size, mirror: z.boolean().optional(),
+  /** The level it arrives at. Left out: the next floor up. */
+  to: id.optional(),
+  /** Instead of a level, this far up. */
+  rise: size.min(100).max(20000).optional(),
+  /** Has handrails. */
+  rail: z.boolean().optional(),
 });
+export const RAILS = ["none", "steel", "glass"] as const;
+/** A platform to stand on, or a hole in the floor, drawn as an outline. */
+export const deckSchema = z.object({ id, kind: z.enum(["deck", "void"]), pts: z.array(z.tuple([mm, mm])).min(3).max(400), rail: z.enum(RAILS).optional(), /** How high its top is above this level's floor. */ z: mm.min(0).max(5000).optional() });
 export const labelSchema = z.object({ id, x: mm, y: mm, text, size: size.max(5000) });
 export const measureSchema = z.object({ id, x1: mm, y1: mm, x2: mm, y2: mm, off: mm.optional() });
 export const floorSchema = z.object({
@@ -103,10 +122,15 @@ export const floorSchema = z.object({
   corners: z.array(cornerSchema).max(4000), walls: z.array(wallSchema).max(4000), openings: z.array(openingSchema).max(4000),
   rooms: z.array(roomSchema).max(1000), items: z.array(itemSchema).max(6000), stairs: z.array(stairSchema).max(100),
   labels: z.array(labelSchema).max(1000), measures: z.array(measureSchema).max(1000),
+  decks: z.array(deckSchema).max(200).optional(),
+  /** A mezzanine: this far above the floor before it in the list, inside that floor's height. */
+  mezz: size.min(500).max(18000).optional(),
 });
 export const roofSchema = z.object({
   id, floor: id, kind: z.enum(["flat", "shed", "gable", "hip"]),
   x: mm, y: mm, w: size, d: size, rot: deg, pitch: z.number().min(0).max(75), overhang: mm.min(0).max(5000),
+  /** How high it sits above its floor. Left out: on top of the walls. */
+  z: mm.min(0).max(20000).optional(),
 });
 export const AREAS = ["drive", "gravel", "patio", "grass", "planting", "decking"] as const;
 export const areaSchema = z.object({ id, kind: z.enum(AREAS), pts: z.array(z.tuple([mm, mm])).min(3).max(400), name: text.optional() });
@@ -133,6 +157,8 @@ export type Measure = z.infer<typeof measureSchema>;
 export type Roof = z.infer<typeof roofSchema>;
 export type Area = z.infer<typeof areaSchema>;
 export type RoomName = z.infer<typeof roomSchema>;
+export type Deck = z.infer<typeof deckSchema>;
+export type Finish = (typeof FINISHES)[number];
 
 /** Thickness of the floor between two storeys. */
 export const SLAB = 300;
@@ -150,9 +176,12 @@ export const emptyPlan = (): Plan => ({ format: 1, floors: [emptyFloor()], roofs
 
 /** How high a floor's finished surface is above the ground. */
 export function floorBase(plan: Plan, floorId: string): number {
-  let z = 0;
+  let z = 0, host = 0;
   for (const f of plan.floors) {
+    // A mezzanine stands inside the floor before it, so the next floor up is where it would have been.
+    if (f.mezz) { if (f.id === floorId) return host + f.mezz; continue; }
     if (f.id === floorId) return z;
+    host = z;
     z += f.height + SLAB;
   }
   return 0;

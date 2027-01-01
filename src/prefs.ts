@@ -8,7 +8,9 @@ export interface Prefs {
   units: Units;
   /** Snap to the grid, walls and other things. */
   magnet: boolean;
-  shade: "flat" | "shaded";
+  shade: "flat" | "shaded" | "real";
+  /** Walking: the mouse turns your head, or dragging does. */
+  walk: "mouse" | "drag";
   dims: boolean;
   roomLabels: boolean;
   library: boolean;
@@ -23,7 +25,7 @@ export interface Prefs {
 
 const KEY = "planium.prefs";
 const listeners = new Set<() => void>();
-let prefs: Prefs = { theme: { themeId: "dark" }, units: "mm", magnet: true, shade: "flat", dims: true, roomLabels: true, library: true, details: true, recent: [], stars: [], wall: 100, aiTold: "" };
+let prefs: Prefs = { theme: { themeId: "dark" }, units: "mm", magnet: true, shade: "flat", walk: "mouse", dims: true, roomLabels: true, library: true, details: true, recent: [], stars: [], wall: 100, aiTold: "" };
 try {
   prefs = { ...prefs, ...(JSON.parse(localStorage.getItem(KEY) ?? "{}") as Partial<Prefs>) };
 } catch {

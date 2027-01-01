@@ -22,7 +22,7 @@ const have = await fetchModels(ids);
 ids.forEach((id, n) => {
   const def = CATALOGUE.find((d) => d.id === id), raw = have.get(id), scene = new Scene(), root = new Group(), m = raw && k !== 1 ? resized(raw, raw.size[0] * k, raw.size[1], raw.size[2]) : raw;
   scene.background = look === "flat" ? g(0.02) : look === "shaded" ? g(0.06) : new Color(0x8f9499);
-  if (m) for (const x of dressModel(m, look, P, false).groups) {
+  if (m) for (const x of dressModel(m, look, P, false).parts()) {
     const node = new Group();
     if (x.body) { const b = new Mesh(x.body, face); b.castShadow = b.receiveShadow = true; node.add(b); }
     if (x.glass) node.add(new Mesh(x.glass, clear));

@@ -3,9 +3,10 @@ import { floorBase, SLAB } from "../../shared/plan.ts";
 import { defOf } from "../catalogue/index.ts";
 import { zOf } from "../editor/ops.ts";
 import { ROOF_THICK, roofEnds, roofFaces, slopeAt } from "./roof.ts";
+import { joinery, raise } from "./joinery.ts";
 import { solid, type Solid, type V3 } from "./solid.ts";
 import { stairOpening, stairSteps } from "./stairs.ts";
-import { add, area, dist, sub, turn, unit, type Pt } from "./vec.ts";
+import { area, dist, sub, turn, unit, type Pt } from "./vec.ts";
 import { along, shapes, type WallShape } from "./walls.ts";
 import { straight } from "./dims.ts";
 
@@ -18,18 +19,7 @@ export const none = (): Solid => ({ faces: [], edges: [] });
 const join = (list: Solid[]): Solid => ({ faces: list.flatMap((s) => s.faces), edges: list.flatMap((s) => s.edges) });
 const up = (p: Pt, z: number): V3 => [p[0], p[1], z];
 
-/** An outline raised from z0 to z1. */
-export function raise(poly: Pt[], z0: number, z1: number, lines = true): Solid {
-  const p = area(poly) < 0 ? [...poly].reverse() : poly, s = none();
-  s.faces.push([...p].reverse().map((q) => up(q, z0)), p.map((q) => up(q, z1)));
-  p.forEach((a, i) => {
-    const b = p[(i + 1) % p.length];
-    if (dist(a, b) < 0.01) return;
-    s.faces.push([up(a, z0), up(b, z0), up(b, z1), up(a, z1)]);
-    if (lines) s.edges.push([up(a, z0), up(b, z0)], [up(a, z1), up(b, z1)], [up(a, z0), up(a, z1)]);
-  });
-  return s;
-}
+export { raise } from "./joinery.ts";
 
 /* ------------------------------------------------------------------- walls */
 
@@ -77,50 +67,10 @@ export function wallSolid(w: WallShape, openings: Opening[], h: number, turns: S
   return s;
 }
 
-/** The leaf, frame and glass of a door or window, standing on z = 0 of its floor. */
+/** A door or window, shut, standing on z = 0 of its floor. */
 export function openingSolid(w: WallShape, o: Opening): { body: Solid; glass: Solid } {
-  const body: Solid[] = [], glass: Solid[] = [], t = w.wall.t / 2, a = o.at - o.w / 2, b = o.at + o.w / 2, side = o.flip ? -1 : 1, z0 = o.sill, z1 = o.sill + o.h, hinge = o.hinge ? b : a, dir = o.hinge ? -1 : 1;
-  const P = (s: number, off: number) => along(w, s, off);
-  const box = (s0: number, s1: number, o0: number, o1: number, za = z0, zb = z1) => raise([P(s0, o0), P(s1, o0), P(s1, o1), P(s0, o1)], za, zb);
-  /** A leaf standing open, square to the wall. */
-  const leaf = (at: number, d: number, width: number, za: number, zb: number, glazed: boolean) => {
-    const f = side * t, e = side * (t + width - 5), s1 = at + d * 40;
-    if (!glazed) { body.push(box(at, s1, f, e, za, zb)); body.push(box(at + d * 40, at + d * 75, e - side * 90, e - side * 60, za + (zb - za) * 0.48, za + (zb - za) * 0.48 + 20)); return; }
-    const m = 90;
-    body.push(box(at, s1, f, f + side * m, za, zb), box(at, s1, e - side * m, e, za, zb), box(at, s1, f + side * m, e - side * m, za, za + m * 2), box(at, s1, f + side * m, e - side * m, zb - m, zb));
-    glass.push(box(at + d * 16, at + d * 24, f + side * m, e - side * m, za + m * 2, zb - m));
-  };
-  /** A framed pane in the line of the wall. */
-  const pane = (s0: number, s1: number, off: number, za = z0, zb = z1, m = 45) => {
-    body.push(box(s0, s0 + m, off - 25, off + 25, za, zb), box(s1 - m, s1, off - 25, off + 25, za, zb), box(s0 + m, s1 - m, off - 25, off + 25, za, za + m), box(s0 + m, s1 - m, off - 25, off + 25, zb - m, zb));
-    glass.push(box(s0 + m, s1 - m, off - 5, off + 5, za + m, zb - m));
-  };
-  const lap = Math.min(30, t * 0.6), n = Math.max(1, Math.round(o.w / 1200));
-  switch (o.kind) {
-    case "single": case "glazed": leaf(hinge, dir, o.w, z0, z1, o.kind === "glazed"); break;
-    case "stable": leaf(hinge, dir, o.w, z0, z0 + o.h * 0.48, false); leaf(hinge, dir, o.w, z0 + o.h * 0.48 + 15, z1, false); break;
-    case "double": case "french": leaf(a, 1, o.w / 2, z0, z1, o.kind === "french"); leaf(b, -1, o.w / 2, z0, z1, o.kind === "french"); break;
-    case "sliding": pane(a, o.at + 40, side * lap, z0, z1, 60); pane(o.at - 40, b, -side * lap, z0, z1, 60); break;
-    case "pocket": body.push(box(o.hinge ? b - o.w * 0.55 : a, o.hinge ? b : a + o.w * 0.55, -20, 20)); break;
-    case "bifold": {
-      const k = Math.max(2, Math.round(o.w / 900)), each = o.w / k;
-      for (let i = 0; i < k; i++) { const s = hinge + dir * i * each * 0.18; body.push(raise([P(s, side * t), P(s + dir * 40, side * t), P(s + dir * (each * 0.18 + 40), side * (t + each * 0.98)), P(s + dir * each * 0.18, side * (t + each * 0.98))].slice(0) as Pt[], z0, z1)); }
-      break;
-    }
-    case "garage": case "roller": { const k = o.kind === "garage" ? 4 : 9, d = o.kind === "garage" ? 45 : 25; for (let i = 0; i < k; i++) body.push(box(a, b, side * t, side * (t - d), z0 + (o.h * i) / k, z0 + (o.h * (i + 1)) / k)); if (o.kind === "roller") body.push(box(a - 40, b + 40, side * t, side * (t + 280), z1, z1 + 280)); break; }
-    case "opening": break;
-    case "bay": {
-      const out = side * (t + Math.min(700, o.w * 0.3)), i = Math.min(500, o.w * 0.22), pts: Pt[] = [P(a, side * t), P(a + i, out), P(b - i, out), P(b, side * t)];
-      body.push(raise(pts, z0 - 80, z0), raise(pts, z1, z1 + 80));
-      for (let q = 0; q < 3; q++) { const u = unit(sub(pts[q + 1], pts[q])), v: Pt = [-u[1] * 8, u[0] * 8], g: Pt[] = [add(pts[q], u, 30), add(pts[q + 1], u, -30)]; glass.push(raise([g[0], g[1], add(g[1], v), add(g[0], v)], z0, z1)); }
-      for (const p of pts) body.push(raise([[p[0] - 25, p[1] - 25], [p[0] + 25, p[1] - 25], [p[0] + 25, p[1] + 25], [p[0] - 25, p[1] + 25]], z0, z1));
-      break;
-    }
-    case "slider": pane(a, o.at + 30, lap / 2); pane(o.at - 30, b, -lap / 2); break;
-    case "sash": pane(a, b, lap / 2, z0, z0 + o.h / 2 + 20); pane(a, b, -lap / 2, z0 + o.h / 2 - 20, z1); break;
-    default: { const k = o.kind === "casement" ? Math.max(1, Math.round(o.w / 700)) : o.kind === "fixed" ? 1 : n; for (let i = 0; i < k; i++) pane(a + (o.w * i) / k, a + (o.w * (i + 1)) / k, 0); }
-  }
-  return { body: join(body), glass: join(glass) };
+  const j = joinery(w, o), all = [...j.fixed, ...j.leaves.flatMap((l) => l.parts)].filter((p) => !p.fine);
+  return { body: join(all.filter((p) => !p.glass).map((p) => p.solid)), glass: join(all.filter((p) => p.glass).map((p) => p.solid)) };
 }
 
 /* -------------------------------------------------- floors, stairs and roofs */
@@ -172,7 +122,7 @@ export function placeOf(plan: Plan, f: Floor, i: Floor["items"][number], def: It
     const p = turn([x * sx, y * sy], i.rot), along_ = p[0] * d[0] + p[1] * d[1], over = z * sz;
     // Down the slope shortens and drops; standing off the slope leans outwards.
     const k = along_ * (c - 1) + over * n;
-    return [i.x + p[0] + d[0] * k, i.y + p[1] + d[1] * k, f.height + s.z + ROOF_THICK / 1 - along_ * n + over * c];
+    return [i.x + p[0] + d[0] * k, i.y + p[1] + d[1] * k, (roof.z ?? f.height) + s.z + ROOF_THICK / 1 - along_ * n + over * c];
   };
 }
 

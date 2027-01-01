@@ -5,7 +5,7 @@ import { api, message } from "../api";
 import { savePlanFile } from "../files";
 import { useLoad } from "../load";
 import { Mark } from "../mark";
-import { setPrefs, usePrefs } from "../prefs";
+import { setPrefs, usePrefs, type Prefs } from "../prefs";
 import { useRouter } from "../router";
 import { thumbOf } from "../thumb.ts";
 import { toast } from "../toast";
@@ -98,7 +98,7 @@ function Workspace({ reload }: { reload: () => void }) {
   const showLib = library && !phone, showDetails = !phone && details && !(narrow && !sel);
   const switches = <>
     <Segmented size="sm" aria-label="View" value={mode} onChange={setMode} options={[{ value: "2d", label: "2D" }, { value: "3d", label: "3D" }]} />
-    <Segmented size="sm" aria-label="Look" value={shade} onChange={(v) => setPrefs({ shade: v as "flat" | "shaded" })} options={[{ value: "flat", label: "Flat" }, { value: "shaded", label: "Shaded" }]} />
+    <Segmented size="sm" aria-label="Look" value={shade} onChange={(v) => setPrefs({ shade: v as Prefs["shade"] })} options={[{ value: "flat", label: "Flat" }, { value: "shaded", label: "Shaded" }, { value: "real", label: "Realistic" }]} />
   </>;
   return <>
     {showLib && <Sidebar className="pl-side" title={<button type="button" className="brand pl-home" onClick={back} aria-label="All plans"><Mark />Planium</button>} sections={[]}>{lib}</Sidebar>}

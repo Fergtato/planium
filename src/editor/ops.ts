@@ -1,7 +1,8 @@
-import { newId, type Floor, type Item, type ItemDef, type Plan, type Roof } from "../../shared/plan.ts";
+import { emptyFloor, newId, type Floor, type Item, type ItemDef, type Plan, type Roof, type RoomName } from "../../shared/plan.ts";
 import { defOf, lookUp } from "../catalogue/index.ts";
 import { U } from "../catalogue/kit.ts";
 import { clampOpenings, moveWalls, removeWalls } from "../geometry/edit.ts";
+import { ceilingAt, groundAt } from "../geometry/levels.ts";
 import { onRoof, slopeAt } from "../geometry/roof.ts";
 import { stairOpening, stairSize } from "../geometry/stairs.ts";
 import { findRooms, shapes } from "../geometry/walls.ts";
@@ -9,7 +10,7 @@ import { add, area, bounds, dist, inside, mod, onSegment, rect, sub, turn, type 
 
 /** What can be selected, and changes to it. Everything here is plain data in, plain data out. */
 
-export type Kind = "item" | "wall" | "opening" | "stair" | "roof" | "area" | "label" | "measure" | "room";
+export type Kind = "item" | "wall" | "opening" | "stair" | "roof" | "area" | "label" | "measure" | "room" | "deck";
 export interface Sel { kind: Kind; id: string }
 export const same = (a: Sel, b: Sel) => a.kind === b.kind && a.id === b.id;
 
@@ -92,19 +93,25 @@ export function settle(plan: Plan, f: Floor, i: Item): Item {
   }
   if (def.on === "top") {
     const tops = under.flatMap((h) => heights(defOf(plan, h), h).map((t) => zOf(plan, h) + t));
-    if (!tops.length) return { ...it, z: 0 };
+    if (!tops.length) return { ...it, z: groundAt(f, p) };
     return { ...it, z: Math.round(i.z && tops.some((t) => Math.abs(t - i.z!) < 5) ? i.z : Math.max(...tops)) };
   }
-  if (def.on === "ceiling") return { ...it, z: Math.max(0, f.height - i.h) };
+  if (def.on === "ceiling") return { ...it, z: Math.max(0, ceilingAt(f, p) - i.h) };
   return it;
 }
 
 export const newItem = (def: ItemDef, x: number, y: number, rot = 0): Item => ({ id: newId(), def: def.id, x, y, rot, w: def.w, d: def.d, h: def.h, ...(def.z ? { z: def.z } : {}) });
 export const addItem = (plan: Plan, floor: string, def: ItemDef, i: Item): Plan => {
   const p = def.id.startsWith("my:") && !plan.custom[def.id] ? { ...plan, custom: { ...plan.custom, [def.id]: def } } : plan;
-  return onFloor(p, floor, (f) => ({ ...f, items: [...f.items, settle(p, f, i)] }));
+  return onFloor(p, floor, (f) => ({ ...f, items: [...f.items, settle(p, f, raised(p, f, i, groundAt(f, [i.x, i.y])))] }));
 };
 export const editItems = (plan: Plan, floor: string, ids: Set<string>, fn: (i: Item) => Item): Plan => onFloor(plan, floor, (f) => ({ ...f, items: f.items.map((i) => (ids.has(i.id) ? fn(i) : i)) }));
+
+/** An item moved up or down with the floor under it. Ones on the ceiling or on top of something see to themselves. */
+function raised(plan: Plan, _f: Floor, i: Item, by: number): Item {
+  if (!by || i.roof) return i;
+  return { ...i, z: zOf(plan, i) + by };
+}
 
 /* --------------------------------------------------------------- everything */
 
@@ -117,6 +124,7 @@ export function removeSel(plan: Plan, floor: string, sel: Sel[]): Plan {
     let g: Floor = {
       ...f, items: f.items.filter((i) => !items.has(i.id)), openings: f.openings.filter((o) => !pick(sel, "opening").has(o.id)),
       stairs: f.stairs.filter((s) => !pick(sel, "stair").has(s.id)), labels: f.labels.filter((s) => !pick(sel, "label").has(s.id)), measures: f.measures.filter((s) => !pick(sel, "measure").has(s.id)),
+      ...(f.decks ? { decks: f.decks.filter((s) => !pick(sel, "deck").has(s.id)) } : {}),
     };
     const walls = pick(sel, "wall");
     // Things that stood on what's gone come down to the floor, with whatever is on them.
@@ -147,6 +155,13 @@ export function moveSel(plan: Plan, floor: string, sel: Sel[], by: Pt, opts: { s
       labels: g.labels.map((s) => (pick(sel, "label").has(s.id) ? shift(s, by) : s)),
       measures: g.measures.map((m) => (pick(sel, "measure").has(m.id) ? { ...m, x1: Math.round(m.x1 + by[0]), y1: Math.round(m.y1 + by[1]), x2: Math.round(m.x2 + by[0]), y2: Math.round(m.y2 + by[1]) } : m)),
     };
+    if (g.decks && pick(sel, "deck").size) g = { ...g, decks: g.decks.map((d) => (pick(sel, "deck").has(d.id) ? { ...d, pts: d.pts.map(([x, y]): Pt => [Math.round(x + by[0]), Math.round(y + by[1])]) } : d)) };
+    // Carried onto a raised floor or a platform, or off it.
+    if (g.decks || g.rooms.some((r) => r.level)) {
+      const lift = new Map<string, number>();
+      for (const id of riders) { let top = f.items.find((i) => i.id === id)!; for (let h = hostOf(plan, f, top); h && riders.has(h.id); h = hostOf(plan, f, top)) top = h; lift.set(id, groundAt(g, [top.x + by[0], top.y + by[1]]) - groundAt(f, [top.x, top.y])); }
+      g = { ...g, items: g.items.map((i) => raised(plan, g, i, lift.get(i.id) ?? 0)) };
+    }
     if (opts.settle && unlocked.size) g = { ...g, items: g.items.map((i) => (unlocked.has(i.id) && !(hostOf(plan, g, i) && riders.has(hostOf(plan, g, i)!.id)) ? settle(plan, g, i) : i)) };
     return g;
   });
@@ -179,15 +194,15 @@ export function flipSel(plan: Plan, floor: string, sel: Sel[]): Plan {
   }));
 }
 
-export interface Clip { floor: Pick<Floor, "items" | "stairs" | "labels" | "measures">; custom: Plan["custom"]; roofs: Roof[]; areas: Plan["areas"] }
+export interface Clip { floor: Pick<Floor, "items" | "stairs" | "labels" | "measures" | "decks">; custom: Plan["custom"]; roofs: Roof[]; areas: Plan["areas"] }
 export function copySel(plan: Plan, floor: string, sel: Sel[]): Clip | null {
   const f = floorOf(plan, floor), ids = withRiders(plan, f, pick(sel, "item"));
   const c: Clip = {
-    floor: { items: f.items.filter((i) => ids.has(i.id)), stairs: f.stairs.filter((s) => pick(sel, "stair").has(s.id)), labels: f.labels.filter((s) => pick(sel, "label").has(s.id)), measures: f.measures.filter((s) => pick(sel, "measure").has(s.id)) },
+    floor: { items: f.items.filter((i) => ids.has(i.id)), stairs: f.stairs.filter((s) => pick(sel, "stair").has(s.id)), labels: f.labels.filter((s) => pick(sel, "label").has(s.id)), measures: f.measures.filter((s) => pick(sel, "measure").has(s.id)), decks: f.decks?.filter((s) => pick(sel, "deck").has(s.id)) },
     custom: {}, roofs: plan.roofs.filter((r) => pick(sel, "roof").has(r.id)), areas: plan.areas.filter((a) => pick(sel, "area").has(a.id)),
   };
   for (const i of c.floor.items) if (plan.custom[i.def]) c.custom[i.def] = plan.custom[i.def];
-  return c.floor.items.length + c.floor.stairs.length + c.floor.labels.length + c.floor.measures.length + c.roofs.length + c.areas.length ? c : null;
+  return c.floor.items.length + c.floor.stairs.length + c.floor.labels.length + c.floor.measures.length + (c.floor.decks?.length ?? 0) + c.roofs.length + c.areas.length ? c : null;
 }
 /** Puts a copy down, moved by an amount, and says what to select. */
 export function pasteClip(plan: Plan, floor: string, c: Clip, by: Pt): { plan: Plan; sel: Sel[] } {
@@ -198,6 +213,7 @@ export function pasteClip(plan: Plan, floor: string, c: Clip, by: Pt): { plan: P
   p = onFloor(p, floor, (f) => ({
     ...f, items: [...f.items, ...items], stairs: [...f.stairs, ...c.floor.stairs.map((s) => shift(fresh("stair", s), by))], labels: [...f.labels, ...c.floor.labels.map((s) => shift(fresh("label", s), by))],
     measures: [...f.measures, ...c.floor.measures.map((m) => ({ ...fresh("measure", m), x1: Math.round(m.x1 + by[0]), y1: Math.round(m.y1 + by[1]), x2: Math.round(m.x2 + by[0]), y2: Math.round(m.y2 + by[1]) }))],
+    ...(c.floor.decks?.length ? { decks: [...(f.decks ?? []), ...c.floor.decks.map((d) => ({ ...fresh("deck", d), pts: d.pts.map(([x, y]): Pt => [Math.round(x + by[0]), Math.round(y + by[1])]) }))] } : {}),
   }));
   // A copied solar panel settles onto whichever roof it lands on.
   p = onFloor(p, floor, (f) => ({ ...f, items: f.items.map((i) => (items.some((n) => n.id === i.id) && defOf(p, i).on === "roof" ? settle(p, f, i) : i)) }));
@@ -237,6 +253,7 @@ export function polyOf(plan: Plan, f: Floor, s: Sel): Pt[] | null {
     case "stair": { const x = by(f.stairs); if (!x) return null; const z = stairSize(x); return rect(x.x, x.y, z.w, z.d, x.rot); }
     case "roof": { const r = by(plan.roofs); return r ? rect(r.x, r.y, r.w, r.d, r.rot) : null; }
     case "area": return by(plan.areas)?.pts ?? null;
+    case "deck": return by(f.decks ?? [])?.pts ?? null;
     case "label": { const l = by(f.labels); return l ? rect(l.x, l.y, Math.max(1, l.text.length) * l.size * 0.55, l.size * 1.2) : null; }
     case "measure": { const m = by(f.measures); return m ? [[m.x1, m.y1], [m.x2, m.y2]] : null; }
     case "room": return findRooms(f).find((r) => r.key === s.id)?.poly ?? null;
@@ -257,6 +274,8 @@ export function hit(plan: Plan, f: Floor, p: Pt, tol: number, roofs = false): Se
   for (const w of walls.values()) if (inside(p, w.poly) || near(w.a, w.b, tol)) return { kind: "wall", id: w.wall.id };
   for (const s of f.stairs) if (inside(p, stairOpening(s))) return { kind: "stair", id: s.id };
   if (roofs) for (const r of [...plan.roofs].reverse()) if (r.floor === f.id && onRoof(r, p)) return { kind: "roof", id: r.id };
+  const decks = (f.decks ?? []).filter((d) => inside(p, d.pts)).sort((a, b) => Math.abs(area(a.pts)) - Math.abs(area(b.pts)));
+  if (decks.length) return { kind: "deck", id: decks[0].id };
   const room = rooms.find((r) => inside(p, r.poly) && !r.holes.some((h) => inside(p, h)));
   if (room) return { kind: "room", id: room.key };
   if (!roofs) for (const r of plan.roofs) if (r.floor === f.id) { const c = rect(r.x, r.y, r.w + r.overhang * 2, r.d + r.overhang * 2, r.rot); if (c.some((a, i) => near(a, c[(i + 1) % 4], tol))) return { kind: "roof", id: r.id }; }
@@ -274,11 +293,32 @@ export function inBox(plan: Plan, f: Floor, a: Pt, b: Pt): Sel[] {
 export const setWall = (plan: Plan, floor: string, ids: Set<string>, change: { t?: number; h?: number | undefined }) =>
   onFloor(plan, floor, (f) => clampOpenings({ ...f, walls: f.walls.map((w) => (ids.has(w.id) ? { ...w, ...change } : w)) }));
 
-export function nameRoom(plan: Plan, floor: string, key: string, name: string): Plan {
+/** Changes what's kept about a room: its name, level, ceiling, floor. Its things go up and down with it. */
+export function setRoom(plan: Plan, floor: string, key: string, change: Partial<Omit<RoomName, "id" | "x" | "y">>): Plan {
   return onFloor(plan, floor, (f) => {
     const r = findRooms(f).find((x) => x.key === key);
     if (!r) return f;
-    const rooms = f.rooms.filter((x) => x.id !== r.nameId);
-    return { ...f, rooms: name.trim() ? [...rooms, { id: r.nameId ?? newId(), x: Math.round(r.at[0]), y: Math.round(r.at[1]), name: name.trim().slice(0, 200) }] : rooms };
+    const next: RoomName = { name: r.name, ...r.info, ...change, id: r.nameId ?? newId(), x: Math.round(r.at[0]), y: Math.round(r.at[1]) };
+    for (const k of Object.keys(next) as (keyof RoomName)[]) if (next[k] === undefined || next[k] === false || (k === "level" && !next.level)) delete next[k];
+    const plain = !next.name && Object.keys(next).length === 4, rooms = f.rooms.filter((x) => x.id !== r.nameId), g: Floor = { ...f, rooms: plain ? rooms : [...rooms, next] };
+    const within = (p: Pt) => inside(p, r.poly) && !r.holes.some((h) => inside(p, h));
+    return { ...g, items: f.items.map((i) => { const at: Pt = [i.x, i.y]; if (!within(at) || i.roof) return i; return lookUp(plan, i.def)?.on === "ceiling" ? settle(plan, g, i) : raised(plan, g, i, groundAt(g, at) - groundAt(f, at)); }) };
   });
+}
+export const nameRoom = (plan: Plan, floor: string, key: string, name: string): Plan => setRoom(plan, floor, key, { name: name.trim().slice(0, 200) });
+
+/** A mezzanine inside a floor, with a platform over part of it to start from. */
+export function addMezzanine(plan: Plan, host: string, pts: Pt[] | null): { plan: Plan; id: string } {
+  const at = plan.floors.findIndex((f) => f.id === host), h = plan.floors[at], tall = Math.max(h.height, ...findRooms(h).map((r) => ceilingAt(h, r.at))), mezz = Math.max(500, Math.round(Math.min(tall / 2, 2700) / 50) * 50);
+  const others = plan.floors.filter((f) => f.mezz).length, fresh: Floor = { ...emptyFloor(others ? `Mezzanine ${others + 1}` : "Mezzanine"), mezz, height: Math.max(1500, tall - mezz), ...(pts ? { decks: [{ id: newId(), kind: "deck", pts, rail: "steel" }] } : {}) };
+  let end = at + 1;
+  while (plan.floors[end]?.mezz) end++;
+  return { plan: { ...plan, floors: [...plan.floors.slice(0, end), fresh, ...plan.floors.slice(end)] }, id: fresh.id };
+}
+/** A level gone, and with it any mezzanine inside it and every roof on it. */
+export function removeFloor(plan: Plan, id: string): Plan {
+  const at = plan.floors.findIndex((f) => f.id === id), gone = new Set([id]);
+  if (!plan.floors[at]?.mezz) for (let i = at + 1; plan.floors[i]?.mezz; i++) gone.add(plan.floors[i].id);
+  const floors = plan.floors.filter((f) => !gone.has(f.id)).map((f) => (f.stairs.some((s) => s.to && gone.has(s.to)) ? { ...f, stairs: f.stairs.map((s) => { if (!s.to || !gone.has(s.to)) return s; const { to: _t, ...rest } = s; return rest; }) } : f));
+  return floors.length && !floors[0].mezz ? { ...plan, floors, roofs: plan.roofs.filter((r) => !gone.has(r.floor)) } : plan;
 }

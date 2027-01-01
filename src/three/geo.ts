@@ -1,8 +1,9 @@
-import { BufferGeometry, Color, Float32BufferAttribute, Matrix4, ShapeUtils, Vector2, Vector3 } from "three";
+import { BufferGeometry, Color, Float32BufferAttribute, Matrix4, Vector3 } from "three";
 import type { Floor, Item, ItemDef, Part, Plan } from "../../shared/plan.ts";
 import { placeOf } from "../geometry/build.ts";
+import { triangles } from "../geometry/plate.ts";
 import { solid, type Soft, type V3 } from "../geometry/solid.ts";
-import { area, type Pt } from "../geometry/vec.ts";
+import type { Pt } from "../geometry/vec.ts";
 
 /*
  * Plan solids (millimetres, y down the page, z up) as three.js geometry
@@ -11,29 +12,7 @@ import { area, type Pt } from "../geometry/vec.ts";
  */
 export const M = 0.001;
 
-/** A flat face as triangles, whatever its shape. */
-export function triangles(f: V3[]): [V3, V3, V3][] {
-  if (f.length === 3) return [[f[0], f[1], f[2]]];
-  let nx = 0, ny = 0, nz = 0;
-  f.forEach((a, i) => { const b = f[(i + 1) % f.length]; nx += (a[1] - b[1]) * (a[2] + b[2]); ny += (a[2] - b[2]) * (a[0] + b[0]); nz += (a[0] - b[0]) * (a[1] + b[1]); });
-  const ax = Math.abs(nx), ay = Math.abs(ny), az = Math.abs(nz), [u, v, up] = ax > ay && ax > az ? [1, 2, nx] : ay > az ? [2, 0, ny] : [0, 1, nz];
-  const flat = f.map((p) => new Vector2(p[u], p[v]));
-  const out = f.length === 4 && convex(flat) ? [[0, 1, 2], [0, 2, 3]] : ShapeUtils.triangulateShape(flat, []);
-  return out.map(([a, b, c]) => {
-    const s = (flat[b].x - flat[a].x) * (flat[c].y - flat[a].y) - (flat[b].y - flat[a].y) * (flat[c].x - flat[a].x);
-    return s * up < 0 ? [f[a], f[c], f[b]] : [f[a], f[b], f[c]];
-  });
-}
-function convex(p: Vector2[]): boolean {
-  let s = 0;
-  for (let i = 0; i < p.length; i++) {
-    const a = p[i], b = p[(i + 1) % p.length], c = p[(i + 2) % p.length], k = (b.x - a.x) * (c.y - b.y) - (b.y - a.y) * (c.x - b.x);
-    if (Math.abs(k) < 1e-9) continue;
-    if (s && Math.sign(k) !== s) return false;
-    s = Math.sign(k);
-  }
-  return true;
-}
+export { plate, triangles } from "../geometry/plate.ts";
 
 export interface Paint { face: (p: V3) => Color; line?: Color }
 /** Collects faces and lines, then makes one geometry of each. */
@@ -64,18 +43,6 @@ export class Pile {
     return g; }
 }
 
-/** A flat plate with holes through it. */
-export function plate(outline: Pt[], holes: Pt[][], z0: number, z1: number): V3[][] {
-  const out = area(outline) < 0 ? [...outline].reverse() : outline, inn = holes.map((h) => (area(h) > 0 ? [...h].reverse() : h)), all = [...out, ...inn.flat()], v = (p: Pt) => new Vector2(p[0], p[1]);
-  const faces: V3[][] = [];
-  for (const [a, b, c] of ShapeUtils.triangulateShape(out.map(v), inn.map((h) => h.map(v)))) {
-    const t = [all[a], all[b], all[c]], f = area(t) < 0 ? t.reverse() : t;
-    faces.push(f.map(([x, y]): V3 => [x, y, z1]), [...f].reverse().map(([x, y]): V3 => [x, y, z0]));
-  }
-  for (const ring of [out, ...inn]) ring.forEach((a, i) => { const b = ring[(i + 1) % ring.length]; faces.push([[a[0], a[1], z0], [b[0], b[1], z0], [b[0], b[1], z1], [a[0], a[1], z1]]); });
-  return faces;
-}
-
 /** An item's place as one matrix: turn, size, mirror, and lean on a roof. */
 export function itemMatrix(plan: Plan, f: Floor, i: Item, def: ItemDef): Matrix4 {
   const at = placeOf(plan, f, i, def), v = (p: V3) => { const q = at(p); return new Vector3(q[0] * M, q[2] * M, q[1] * M); };
@@ -86,6 +53,8 @@ export function itemMatrix(plan: Plan, f: Floor, i: Item, def: ItemDef): Matrix4
 export interface Palette {
   back: Color; ground: Color; grid: Color; boards: Color; wall: Color; wallLine: Color; area: Color; areaLine: Color;
   face: Color; faceDim: Color; paleTop: Color; paleBottom: Color; tealTop: Color; tealBottom: Color; line: Color; lineDim: Color; lineTeal: Color; glass: Color; ink: Color; accent: Color;
+  /** What a cutaway shows inside a wall. */
+  cut: Color;
 }
 
 /** A tree as a line drawing: each branch forks, a little shorter and wider apart each time. The same item always grows the same way. */

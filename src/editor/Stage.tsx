@@ -236,7 +236,7 @@ export function Stage() {
   const k = view.k || 1, w = size?.w ?? 0, h = size?.h ?? 0;
   const x0 = w / 2 - view.cx * k, y0 = h / 2 - view.cy * k;
   const fine = [100, 500, 1000, 5000, 10000, 50000].find((s) => s * k >= 11) ?? 100000, major = fine * ({ 100: 10, 500: 10, 1000: 5, 5000: 2, 10000: 5 }[fine] ?? 2);
-  const shaded = shade === "shaded";
+  const shaded = shade !== "flat";
   return (
     <div
       ref={el} className={`pl-stage${shaded ? " is-shaded" : ""}${panning ? " is-panning" : ""}`} data-tool={tool} data-own-swipe data-own-pinch role="application" aria-label="Plan drawing"

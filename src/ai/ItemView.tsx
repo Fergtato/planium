@@ -11,7 +11,7 @@ export function ItemView({ def }: { def: ItemDef }) {
     const el = canvas.current!, calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
     let gl: WebGLRenderer;
     try { gl = new WebGLRenderer({ canvas: el, antialias: true, alpha: true }); } catch { setNone(true); return; }
-    const p = readPalette(el.parentElement!, true), g = itemGeometry(def, p, true, true), scene = new Scene(), cam = new PerspectiveCamera(28, 1, 0.01, 500), body = new Group(), at = turn.current;
+    const p = readPalette(el.parentElement!, "shaded"), g = itemGeometry(def, p, true, true), scene = new Scene(), cam = new PerspectiveCamera(28, 1, 0.01, 500), body = new Group(), at = turn.current;
     const back = { polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 }, mats = [new MeshLambertMaterial({ vertexColors: true, ...back }), new MeshBasicMaterial({ color: p.glass, transparent: true, opacity: 0.08, depthWrite: false, side: DoubleSide }), new LineBasicMaterial({ vertexColors: true })] as const;
     if (g.body) body.add(new Mesh(g.body, mats[0]));
     if (g.glass) body.add(new Mesh(g.glass, mats[1]));

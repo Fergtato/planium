@@ -1,10 +1,12 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { emptyPlan, type Plan } from "../shared/plan.ts";
+import { emptyFloor, emptyPlan, planSchema, type Plan } from "../shared/plan.ts";
 import { lookUp } from "../src/catalogue/index.ts";
-import { addItem, alignSel, copySel, hit, hostOf, moveSel, nameRoom, newItem, onFloor, pasteClip, rackSlots, removeSel, turnSel, zOf } from "../src/editor/ops.ts";
+import { dragHandle } from "../src/editor/handles.ts";
+import { addItem, addMezzanine, alignSel, copySel, hit, hostOf, moveSel, nameRoom, newItem, onFloor, pasteClip, rackSlots, removeFloor, removeSel, setRoom, turnSel, zOf } from "../src/editor/ops.ts";
 import { addRoom } from "../src/geometry/edit.ts";
-import { findRooms } from "../src/geometry/walls.ts";
+import { add, dist, turn } from "../src/geometry/vec.ts";
+import { findRooms, shapes } from "../src/geometry/walls.ts";
 
 const put = (p: Plan, id: string, x: number, y: number, rot = 0): Plan => { const d = lookUp(null, id)!; return addItem(p, p.floors[0].id, d, newItem(d, x, y, rot)); };
 const F = (p: Plan) => p.floors[0];
@@ -67,4 +69,48 @@ test("a room keeps its name when its walls move", () => {
   p = nameRoom(p, F(p).id, findRooms(F(p))[0].key, "Workshop");
   assert.equal(findRooms(F(p))[0].name, "Workshop");
   for (const w of F(p).walls) assert.equal(findRooms(F(moveSel(p, F(p).id, [{ kind: "wall", id: w.id }], [900, 900])))[0]?.name, "Workshop");
+});
+test("things go up and down with the floor under them", () => {
+  let p = emptyPlan();
+  p = { ...p, floors: [addRoom(p.floors[0], [0, 0], [6000, 4000], 100)] };
+  const key = shapes(F(p)).rooms[0].key, d = lookUp(null, "desk-1200")!, top = lookUp(null, "monitor-27")!;
+  p = addItem(p, F(p).id, d, newItem(d, 3000, 2000));
+  p = addItem(p, F(p).id, top, newItem(top, 3000, 2000));
+  const [a, b] = F(p).items.map((i) => zOf(p, i));
+  let q = setRoom(p, F(p).id, key, { level: -600 });
+  assert.deepEqual(F(q).items.map((i) => zOf(q, i)), [a - 600, b - 600]);
+  assert.deepEqual(F(setRoom(q, F(q).id, shapes(F(q)).rooms[0].key, { level: 0 })).items.map((i) => zOf(q, i)), [a, b]);
+  // Out of the sunken room: back at ground level, its monitor with it.
+  q = moveSel(q, F(q).id, [{ kind: "item", id: F(q).items[0].id }], [9000, 0], { settle: true });
+  assert.deepEqual(F(q).items.map((i) => zOf(q, i)), [a, b]);
+  assert.equal(F(addItem(setRoom(p, F(p).id, key, { level: 300 }), F(p).id, d, newItem(d, 1000, 1000))).items[2].z, 300);
+});
+test("a room with nothing special about it isn't kept", () => {
+  let p = emptyPlan();
+  p = { ...p, floors: [addRoom(p.floors[0], [0, 0], [6000, 4000], 100)] };
+  const key = shapes(F(p)).rooms[0].key;
+  p = setRoom(p, F(p).id, key, { finish: "wood", name: "Hall" });
+  assert.deepEqual([F(p).rooms.length, F(p).rooms[0].finish], [1, "wood"]);
+  p = nameRoom(p, F(p).id, key, "");
+  assert.equal(F(p).rooms.length, 1, "the floor finish stays without the name");
+  assert.equal(F(setRoom(p, F(p).id, key, { finish: undefined })).rooms.length, 0);
+});
+test("a mezzanine goes in over its own floor, and goes with it", () => {
+  const p = emptyPlan(), two: Plan = { ...p, floors: [{ ...p.floors[0], height: 5000 }, emptyFloor("Up")] }, { plan: m, id } = addMezzanine(two, two.floors[0].id, [[0, 0], [1000, 0], [1000, 1000]]);
+  assert.deepEqual(m.floors.map((f) => f.name), ["Ground floor", "Mezzanine", "Up"]);
+  assert.ok(planSchema.safeParse(m).success);
+  assert.equal(removeFloor(m, id).floors.length, 2);
+  assert.equal(removeFloor(m, m.floors[2].id).floors.length, 2);
+  assert.equal(removeFloor(m, m.floors[0].id).floors.length, 1);
+  const only: Plan = { ...m, floors: m.floors.slice(0, 2) };
+  assert.equal(removeFloor(only, only.floors[0].id), only, "never the last floor");
+});
+test("dragging a side of an item leaves the other side where it was", () => {
+  const d = lookUp(null, "desk-1200")!;
+  for (const rot of [0, 90, 30]) {
+    const p = put(emptyPlan(), "desk-1200", 1000, 1000, rot), i = F(p).items[0], u = turn([1, 0], rot), q = dragHandle(p, F(p).id, { kind: "item", id: i.id }, "e", add([1000, 1000], u, d.w / 2 + 300), { tol: 0, grid: 10, free: true, below: null }).plan, j = F(q).items[0];
+    assert.equal(j.w, d.w + 300);
+    const far = (x: typeof i) => add([x.x, x.y], u, -x.w / 2);
+    assert.ok(dist(far(i), far(j)) < 2);
+  }
 });
