@@ -1,5 +1,5 @@
 import {
-  AmbientLight, BufferGeometry, DirectionalLight, Float32BufferAttribute, Group, HemisphereLight, LineBasicMaterial, LineSegments, Mesh, MeshBasicMaterial, MeshLambertMaterial, PCFShadowMap, PerspectiveCamera, Plane, PlaneGeometry, Raycaster, Scene, ShadowMaterial, Vector2, Vector3, WebGLRenderer, DoubleSide, Color, SphereGeometry, type Material, type Object3D,
+  AmbientLight, BufferGeometry, DirectionalLight, Float32BufferAttribute, Group, HemisphereLight, InstancedBufferAttribute, LineBasicMaterial, LineSegments, Mesh, MeshBasicMaterial, MeshLambertMaterial, PCFShadowMap, PerspectiveCamera, Plane, PlaneGeometry, Raycaster, Scene, ShadowMaterial, Vector2, Vector3, WebGLRenderer, DoubleSide, Color, SphereGeometry, type Material, type Object3D,
 } from "three";
 import { LineMaterial } from "three/addons/lines/LineMaterial.js";
 import { LineSegments2 } from "three/addons/lines/LineSegments2.js";
@@ -12,13 +12,13 @@ import type { V3 } from "../geometry/solid.ts";
 import { stairOpening, stairSteps } from "../geometry/stairs.ts";
 import { add, area, bounds, clamp, dist, dot, inside, rect, sub, type Pt } from "../geometry/vec.ts";
 import { along, shapes, type Shapes } from "../geometry/walls.ts";
-import { isTeal } from "../editor/Scene";
 import type { Sel } from "../editor/ops.ts";
 import type { EditorState } from "../editor/store.ts";
 import { extent } from "../thumb.ts";
 import { aim, back, between, distFor, NARROW, sizeOf, tidy, type Pose } from "./camera.ts";
 import { hatch, isTree, itemGeometry, itemMatrix, M, Pile, plate, type ItemGeo, type Palette } from "./geo.ts";
 import { readPalette } from "./palette.ts";
+import { softFat, softThin } from "./soft.ts";
 
 export interface Picked { sel: Sel | null; floor: string; /** Plan position and height, in millimetres. */ at: Pt; z: number }
 interface WallView { id: string; group: Group; fit: Group; mid: Pt; out: Pt | null; inner: boolean; n: Pt; h: number; k: number; ends: { corner: string; cap: Group }[] }
@@ -50,7 +50,7 @@ export class World {
   private sun = new DirectionalLight(0xffffff, 2.6);
   private p!: Palette;
   private mats!: { face: Material; glass: Material; line: Material; thick: LineMaterial; pick: LineMaterial; hover: LineMaterial; soft: Material; unseen: Material; over: Material; ghost: LineMaterial };
-  private geos = new Map<ItemDef, ItemGeo>();
+  private geos = new Map<ItemDef, [ItemGeo?, ItemGeo?]>();
   private state: View | null = null;
   private shaded = false;
   private raf = 0; private last = 0; private w = 1; private h = 1; private dead = false;
@@ -84,11 +84,11 @@ export class World {
     const back_ = { polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 }, fat = (color: Color, linewidth: number) => new LineMaterial({ color: color.getHex(), linewidth, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
     this.mats = {
       face: shaded ? new MeshLambertMaterial({ vertexColors: true, ...back_ }) : new MeshBasicMaterial({ vertexColors: true, ...back_ }),
-      glass: new MeshBasicMaterial({ color: this.p.glass, transparent: true, opacity: 0.07, depthWrite: false, side: DoubleSide }), line: new LineBasicMaterial({ vertexColors: true }),
-      thick: fat(this.p.wallLine, shaded ? 1.4 : 2.2), pick: fat(this.p.accent, 2.4), hover: fat(this.p.ink, 1.6), soft: new MeshBasicMaterial({ color: this.p.accent, transparent: true, opacity: 0.14, depthWrite: false, side: DoubleSide }),
+      glass: new MeshBasicMaterial({ color: this.p.glass, transparent: true, opacity: 0.07, depthWrite: false, side: DoubleSide }), line: softThin(new LineBasicMaterial({ vertexColors: true })),
+      thick: fat(this.p.wallLine, shaded ? 1.4 : 2.2), pick: softFat(fat(this.p.accent, 2.4)), hover: softFat(fat(this.p.ink, 1.6)), soft: new MeshBasicMaterial({ color: this.p.accent, transparent: true, opacity: 0.14, depthWrite: false, side: DoubleSide }),
       // What's selected shows faintly through a wall in front of it.
       over: new LineBasicMaterial({ vertexColors: true, depthTest: false, transparent: true }),
-      ghost: new LineMaterial({ color: this.p.accent, linewidth: 1, depthTest: false, transparent: true, opacity: 0.35 }),
+      ghost: softFat(new LineMaterial({ color: this.p.accent, linewidth: 1, depthTest: false, transparent: true, opacity: 0.35 })),
       // Leaves only cast a shadow and can be clicked; what's drawn is the branches.
       unseen: new MeshBasicMaterial({ colorWrite: false, depthWrite: false }),
     };
@@ -96,7 +96,7 @@ export class World {
     // Black shadows suit a dark page. On a light one they'd be the loudest thing there.
     this.sun.shadow.intensity = this.p.back.getHSL({ h: 0, s: 0, l: 0 }).l > 0.5 ? 0.4 : 1;
     this.gl.setClearColor(this.p.back);
-    this.geos.forEach((g) => { g.body?.dispose(); g.glass?.dispose(); g.lines.dispose(); });
+    this.drop();
     this.geos.clear();
     for (const f of this.floors.values()) { wipe(f.group); this.scene.remove(f.group); }
     this.floors.clear();
@@ -170,13 +170,14 @@ export class World {
     Object.assign(v, { src: f, shapes: s, below, roofs: plan.roofs });
   }
 
-  private geo(def: ItemDef): ItemGeo {
-    let g = this.geos.get(def);
-    if (!g) this.geos.set(def, (g = itemGeometry(def, this.p, isTeal(def), this.shaded)));
-    return g;
+  private geo(def: ItemDef, accent = false): ItemGeo {
+    const both = this.geos.get(def) ?? [];
+    this.geos.set(def, both);
+    return (both[accent ? 1 : 0] ??= itemGeometry(def, this.p, accent, this.shaded));
   }
+  private drop(): void { this.geos.forEach((both) => both.forEach((g) => { g?.body?.dispose(); g?.glass?.dispose(); g?.lines.dispose(); })); }
   private item(plan: Plan, f: Floor, i: Item, def: ItemDef): Group {
-    const g = this.geo(def), node = new Group();
+    const g = this.geo(def, i.accent), node = new Group();
     if (g.body) { const m = new Mesh(g.body, isTree(def) ? this.mats.unseen : this.mats.face); m.castShadow = m.receiveShadow = true; node.add(m); }
     node.add(new LineSegments(g.lines, this.mats.line));
     if (g.glass) { const m = new Mesh(g.glass, this.mats.glass); m.renderOrder = 2; node.add(m); }
@@ -334,7 +335,7 @@ export class World {
       if (sel.kind === "item") {
         const x = v.seen.get(sel.id);
         if (!x) return;
-        const l = new LineSegments2(new LineSegmentsGeometry().setPositions(this.geo(x.def).lines.getAttribute("position").array as Float32Array), mat);
+        const l = outlineOf(this.geo(x.def).lines, mat);
         l.matrixAutoUpdate = false;
         l.matrix.copy(x.node.matrix);
         return void this.marks.add(l);
@@ -381,7 +382,7 @@ export class World {
     wipe(this.ghost);
     const s = this.state!, d = s.draft, f = s.plan.floors.find((x) => x.id === s.floor)!;
     if (d?.is !== "item") return;
-    const def = this.placing ?? defOf(s.plan, d.i), node = this.item(s.plan, f, d.i, def), l = new LineSegments2(new LineSegmentsGeometry().setPositions(this.geo(def).lines.getAttribute("position").array as Float32Array), this.mats.pick);
+    const def = this.placing ?? defOf(s.plan, d.i), node = this.item(s.plan, f, d.i, def), l = outlineOf(this.geo(def).lines, this.mats.pick);
     l.matrixAutoUpdate = false;
     l.matrix.copy(node.matrix);
     node.traverse((x) => { x.castShadow = false; });
@@ -561,7 +562,7 @@ export class World {
     this.dead = true;
     cancelAnimationFrame(this.raf);
     this.scene.traverse((o) => { if (o instanceof Mesh || o instanceof LineSegments) o.geometry.dispose(); });
-    this.geos.forEach((g) => { g.body?.dispose(); g.glass?.dispose(); g.lines.dispose(); });
+    this.drop();
     if (this.mats) Object.values(this.mats).forEach((m) => m.dispose());
     this.gl.dispose();
   }
@@ -570,6 +571,19 @@ export class World {
 function fat(edges: [V3, V3][], mat: LineMaterial): LineSegments2 | null {
   if (!edges.length) return null;
   return new LineSegments2(new LineSegmentsGeometry().setPositions(edges.flatMap(([a, b]) => [a[0] * M, a[2] * M, a[1] * M, b[0] * M, b[2] * M, b[1] * M])), mat);
+}
+/** An item's own lines again, thicker. */
+function outlineOf(lines: BufferGeometry, mat: LineMaterial): LineSegments2 {
+  const g = new LineSegmentsGeometry().setPositions(lines.getAttribute("position").array as Float32Array);
+  for (const n of ["sideA", "sideB"]) {
+    const all = lines.getAttribute(n)?.array;
+    if (!all) continue;
+    // Both ends of a line carry the same side points; a thick one wants them once.
+    const one = new Float32Array(all.length / 2);
+    for (let i = 0; i < one.length; i += 3) for (let k = 0; k < 3; k++) one[i + k] = all[i * 2 + k];
+    g.setAttribute(n, new InstancedBufferAttribute(one, 3));
+  }
+  return new LineSegments2(g, mat);
 }
 /** Empties a group. Item geometry is shared, so only the group's own is thrown away. */
 function wipe(g: Group): void {

@@ -40,7 +40,8 @@ html, body { overflow: hidden; overscroll-behavior: none; }
 .pl-work { position: relative; display: flex; flex: 1; min-height: 0; }
 .pl-view { position: relative; flex: 1; min-width: 0; overflow: hidden; }
 .pl-home { padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
-.pl-name { padding: 2px var(--space-1); margin: 0 calc(var(--space-1) * -1); border: 0; border-radius: var(--radius-sm); background: none; color: inherit; font: inherit; cursor: text; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 34ch; }
+/* Plain words, not a button, so the bar can shorten a long one itself. */
+.pl-name { padding: 2px 0; border-radius: var(--radius-sm); cursor: text; }
 @media (hover: hover) { .pl-name:hover { background: var(--fill-hover); } }
 .pl-wait { display: grid; place-items: center; flex: 1; color: var(--ink-300); }
 .pl-wait.is-over { position: absolute; inset: 0; pointer-events: none; }
@@ -56,7 +57,7 @@ html, body { overflow: hidden; overscroll-behavior: none; }
 .pl-draw path { fill: none; stroke: var(--ink-300); stroke-width: 1; stroke-linejoin: round; }
 
 /* Flat: a line drawing. */
-.pl-stage .pl-floor { stroke: none; }
+.pl-stage .pl-floor { fill: color-mix(in srgb, var(--bg-100) 60%, var(--bg-000)); stroke: none; }
 .pl-stage .pl-wall-line { stroke: var(--ink-100); stroke-width: 2.6; }
 .pl-stage .pl-wall-fill { fill: var(--bg-300); stroke: none; }
 .pl-stage .pl-below { stroke: var(--ink-300); stroke-dasharray: 2 5; opacity: .7; }
@@ -66,10 +67,11 @@ html, body { overflow: hidden; overscroll-behavior: none; }
 .pl-stage path.pl-o.is-hi, .pl-symbol .pl-o.is-hi { fill: var(--bg-200); stroke: var(--ink-200); }
 .pl-stage path.pl-o.is-glass, .pl-symbol .pl-o.is-glass { fill: color-mix(in srgb, var(--ink-100) 6%, transparent); stroke: var(--ink-300); }
 .pl-stage path.pl-o.is-open, .pl-symbol .pl-o.is-open { fill: none; }
+.pl-stage .is-accent path.pl-o { stroke: var(--accent); }
 .is-far path.pl-o { stroke-width: .6; }
 .pl-item.is-high { opacity: .75; }
 .pl-stage .pl-opening path { stroke: var(--ink-100); stroke-width: 1.2; }
-.pl-stage .pl-opening .pl-cut { fill: var(--bg-000); stroke: var(--bg-000); stroke-width: 2.6; }
+.pl-stage .pl-opening .pl-cut { fill: color-mix(in srgb, var(--bg-100) 60%, var(--bg-000)); stroke: color-mix(in srgb, var(--bg-100) 60%, var(--bg-000)); stroke-width: 2.6; }
 .pl-stage .pl-opening .is-thin { stroke: var(--ink-300); stroke-width: 1; }
 .pl-stage .pl-opening .is-dash { stroke-dasharray: 5 4; }
 .pl-stage .pl-stair path { stroke: var(--ink-200); }
@@ -87,7 +89,7 @@ html, body { overflow: hidden; overscroll-behavior: none; }
 /* Shaded: light from the top right, black walls, lit edges. The one place gradients and shadows live. */
 .pl-stage.is-shaded { --pl-ground: var(--bg-000); }
 .pl-stage.is-shaded { --pl-boards: color-mix(in srgb, var(--ink-100) 9%, var(--bg-100)); }
-.is-shaded .pl-floor { fill: var(--pl-boards); }
+.pl-stage.is-shaded .pl-floor { fill: var(--pl-boards); }
 .is-shaded .pl-shadow path { fill: light-dark(color-mix(in srgb, var(--ink-100) 22%, transparent), var(--bg-000)); stroke: none; opacity: .13; }
 .is-shaded .pl-shadow.is-wall path { opacity: .16; }
 .is-shaded .pl-wall-fill { fill: light-dark(var(--ink-100), var(--bg-000)); stroke: light-dark(var(--ink-100), var(--bg-000)); stroke-width: 1; }
@@ -97,7 +99,7 @@ html, body { overflow: hidden; overscroll-behavior: none; }
 .is-shaded path.pl-o { fill: var(--bg-300); stroke: color-mix(in srgb, var(--ink-300) 75%, transparent); stroke-width: .8; }
 .is-shaded path.pl-o.is-dim { fill: var(--bg-300); stroke: color-mix(in srgb, var(--ink-300) 45%, transparent); }
 .is-shaded path.pl-o.is-hi { fill: url(#pl-pale); }
-.is-shaded .is-teal path.pl-o.is-hi { fill: url(#pl-teal); stroke: color-mix(in srgb, var(--accent) 55%, var(--bg-300)); }
+.is-shaded .is-accent path.pl-o.is-hi { fill: url(#pl-teal); stroke: color-mix(in srgb, var(--accent) 55%, var(--bg-300)); }
 .is-shaded path.pl-o.is-open { fill: none; }
 .is-shaded .pl-stair .pl-stair__floor { fill: var(--bg-300); }
 .pl-pale-0 { stop-color: color-mix(in srgb, var(--ink-100) 17%, var(--bg-200)); }

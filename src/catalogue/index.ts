@@ -2,7 +2,7 @@ import type { Item, ItemDef, Plan } from "../../shared/plan.ts";
 import { cnc } from "./cnc.ts";
 import { energy } from "./energy.ts";
 import { home } from "./home.ts";
-import { homelab } from "./homelab.ts";
+import { homelab, retired } from "./homelab.ts";
 import type { Raw } from "./kit.ts";
 import { outside } from "./outside.ts";
 import { printing } from "./printing.ts";
@@ -18,7 +18,8 @@ const GROUPED: [string, Raw[]][] = [
 export const GROUPS = GROUPED.map(([g]) => g);
 export const MINE = "My items";
 export const CATALOGUE: ItemDef[] = GROUPED.flatMap(([group, items]) => items.map((i) => ({ ...i, group })));
-const byId = new Map(CATALOGUE.map((d) => [d.id, d]));
+/** `retired` is what the library no longer offers but older plans may have. */
+const byId = new Map([...CATALOGUE, ...retired.map((d) => ({ ...d, group: "Homelab" }))].map((d) => [d.id, d]));
 
 /** A library item, or one of the person's own kept in the plan. Undefined when neither has it. */
 export const lookUp = (plan: Pick<Plan, "custom"> | null, id: string): ItemDef | undefined => byId.get(id) ?? plan?.custom[id];

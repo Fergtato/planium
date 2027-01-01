@@ -6,18 +6,19 @@ import { usePrefs } from "../prefs";
 import { modelFile, type ModelKind } from "./model.ts";
 import { sheetToPdf } from "./pdf.ts";
 import { drawSheet, SCALES, type Sheet } from "./sheet.ts";
+import { pngSize } from "./size.ts";
 import { sheetToSvg } from "./svg.ts";
 
 const url = (svg: string) => URL.createObjectURL(new Blob([svg], { type: "image/svg+xml" }));
 
-/** The sheet as a picture, at 200 dots an inch or as near as a canvas can hold. */
-async function png(s: Sheet): Promise<Blob> {
-  const src = url(sheetToSvg(s)), img = new Image(), k = Math.min(200 / 25.4, 8000 / Math.max(s.w, s.h));
+/** The sheet as a picture. The drawing is made at its full size first, so lines and words stay sharp. */
+async function png(s: Sheet, dpi: number): Promise<Blob> {
+  const [w, h] = pngSize(s.w, s.h, dpi), src = url(sheetToSvg(s).replace(`width="${s.w}mm" height="${s.h}mm"`, `width="${w}" height="${h}"`)), img = new Image();
   try {
     img.src = src;
     await img.decode();
     const c = document.createElement("canvas");
-    c.width = Math.round(s.w * k); c.height = Math.round(s.h * k);
+    c.width = w; c.height = h;
     c.getContext("2d")!.drawImage(img, 0, 0, c.width, c.height);
     const b = await new Promise<Blob | null>((r) => c.toBlob(r, "image/png"));
     if (!b) throw new Error();
@@ -27,7 +28,7 @@ async function png(s: Sheet): Promise<Blob> {
 
 export default function ExportDialog({ plan, floor, name, onClose, onFile }: { plan: Plan; floor: string; name: string; onClose: () => void; onFile: () => void }) {
   const { units } = usePrefs(), many = plan.floors.length > 1, f = plan.floors.find((x) => x.id === floor)!;
-  const [what, setWhat] = useState("drawing"), [format, setFormat] = useState("pdf"), [scale, setScale] = useState(100), [look, setLook] = useState<"white" | "dark">("white");
+  const [what, setWhat] = useState("drawing"), [format, setFormat] = useState("pdf"), [dpi, setDpi] = useState(300), [scale, setScale] = useState(100), [look, setLook] = useState<"white" | "dark">("white");
   const [dims, setDims] = useState(true), [items, setItems] = useState(true), [names, setNames] = useState(true), [model, setModel] = useState<ModelKind>("glb"), [all, setAll] = useState(true), [error, setError] = useState(""), [busy, setBusy] = useState(false);
   const sheet = useMemo(() => drawSheet(plan, floor, { scale, paper: "auto", dims, items, names, look, units, title: name }), [plan, floor, scale, dims, items, names, look, units, name]);
   const [picture, setPicture] = useState("");
@@ -40,7 +41,7 @@ export default function ExportDialog({ plan, floor, name, onClose, onFile }: { p
       else if (what === "model") saveFile(modelFile(plan, model, all ? undefined : floor), `${all ? name : file}.${model}`);
       else if (format === "pdf") saveFile(sheetToPdf(sheet), `${file}.pdf`, "application/pdf");
       else if (format === "svg") saveFile(sheetToSvg(sheet), `${file}.svg`, "image/svg+xml");
-      else saveFile(await png(sheet), `${file}.png`);
+      else saveFile(await png(sheet, dpi), `${file}.png`);
       onClose();
     } catch { setError("Couldn't make that file. Try another format."); setBusy(false); }
   };
@@ -51,7 +52,7 @@ export default function ExportDialog({ plan, floor, name, onClose, onFile }: { p
         {what === "drawing" && <div className="pl-export">
           <div className="pl-export__look">{picture && <img src={picture} alt={`${name} at 1:${scale}`} />}</div>
           <div className="pl-export__form">
-            <div><Segmented size="sm" aria-label="Format" value={format} onChange={setFormat} options={[{ value: "pdf", label: "PDF" }, { value: "svg", label: "SVG" }, { value: "png", label: "PNG" }]} /></div>
+            <div><Segmented size="sm" aria-label="Format" value={format} onChange={setFormat} options={[{ value: "pdf", label: "PDF" }, { value: "svg", label: "SVG" }, { value: "png", label: "PNG" }]} />{format === "png" && <><Segmented size="sm" aria-label="Sharpness" value={String(dpi)} onChange={(v) => setDpi(Number(v))} options={[{ value: "300", label: "300 dpi" }, { value: "600", label: "600 dpi" }]} /><p>{pngSize(sheet.w, sheet.h, dpi).map((v) => v.toLocaleString("en-GB")).join(" × ")} pixels</p></>}</div>
             <div>
               <Segmented size="sm" aria-label="Scale" value={String(scale)} onChange={(v) => setScale(Number(v))} options={SCALES.map((s) => ({ value: String(s), label: `1:${s}` }))} />
               {sheet.fits ? <p>Fits on {sheet.paper}. Print it at 100% to keep the scale.</p> : <p className="is-wrong" role="status">Too big for A0 at 1:{scale}. Choose a smaller scale.</p>}

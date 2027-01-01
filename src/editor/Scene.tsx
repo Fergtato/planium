@@ -36,12 +36,8 @@ const Outlines = memo(function Outlines({ def }: { def: ItemDef }) {
 const ItemView = memo(function ItemView({ item: i, def, roof, z }: { item: Item; def: ItemDef; roof?: Roof; z: number }) {
   const f = roof ? flatten(roof, i) : (p: Pt) => p;
   const x = f(turn([((i.mirror ? -1 : 1) * i.w) / def.w, 0], i.rot)), y = f(turn([0, i.d / def.d], i.rot));
-  return <g className={`pl-item${isTeal(def) ? " is-teal" : ""}${def.on === "ceiling" || z > 1900 ? " is-high" : ""}`} transform={`matrix(${x[0]} ${x[1]} ${y[0]} ${y[1]} ${i.x} ${i.y})`}><Outlines def={def} /></g>;
+  return <g className={`pl-item${i.accent ? " is-accent" : ""}${def.on === "ceiling" || z > 1900 ? " is-high" : ""}`} transform={`matrix(${x[0]} ${x[1]} ${y[0]} ${y[1]} ${i.x} ${i.y})`}><Outlines def={def} /></g>;
 });
-
-const KIT = new Set(["Homelab", "Workshop", "CNC and laser", "3D printing", "Energy"]);
-/** Storage and equipment wear the accent in Shaded. Everything else stays quiet. */
-export const isTeal = (d: ItemDef) => KIT.has(d.group) || (d.group !== "Outside" && /storage|cupboard|cabinet|drawers|shel(f|v)|wardrobe|fridge/.test(`${d.tags ?? ""} ${d.name}`.toLowerCase()));
 
 const itemOrder = (plan: Plan) => (a: Item, b: Item) => zOf(plan, a) - zOf(plan, b) || b.w * b.d - a.w * a.d;
 /** Rack gear is drawn as one: the rack's top is all you'd see. */
@@ -142,8 +138,8 @@ export const Scene = memo(function Scene({ plan, floor, shaded, roofs }: Props) 
   return (
     <>
       <g className={`pl-areas${at ? " is-far" : ""}`}>{plan.areas.map((a) => <AreaArt key={a.id} a={a} />)}</g>
-      {below && <path className="pl-below" d={[...shapes(below).walls.values()].map((w) => loop(w.poly)).join("")} />}
       <path className="pl-floor" fillRule="evenodd" d={rooms} />
+      {below && <path className="pl-below" d={[...shapes(below).walls.values()].map((w) => loop(w.poly)).join("")} />}
       {shaded && <Shadows name="wall" polys={[...s.walls.values()].map((w) => ({ poly: w.poly, reach: Math.min(1500, (w.wall.h ?? floor.height) * 0.42) }))} />}
       {below?.stairs.map((x) => <StairArt key={x.id} s={x} rise={below.height + 300} above />)}
       {floor.stairs.map((x) => <StairArt key={x.id} s={x} rise={floor.height + 300} />)}

@@ -12,7 +12,7 @@ import { World, type Picked } from "./world.ts";
 
 type Gesture =
   | { is: "turn" | "pan"; last: Pt; from: Pt; moved: boolean; hit: Picked | null; shift: boolean }
-  | { is: "drag"; from: Pt; z: number; base: Plan; sel: Sel[] }
+  | { is: "drag"; from: Pt; at: Pt; z: number; base: Plan; sel: Sel[]; hit: Picked; shift: boolean; moved: boolean }
   | { is: "ring"; base: Plan; c: Pt; z: number; start: number }
   | { is: "pinch"; d: number; mid: Pt };
 
@@ -136,17 +136,18 @@ export default function View3d() {
       fingers.current.set(e.pointerId, at);
       if (fingers.current.size === 2) { cancel(); const [a, b] = [...fingers.current.values()]; g.current = { is: "pinch", d: dist(a, b), mid: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2] }; return; }
     }
-    if (e.button > 0 || (e.shiftKey && !ed.state.placing)) { e.preventDefault(); g.current = { is: "pan", last: at, from: at, moved: false, hit: e.button ? null : w.pick(...at), shift: e.shiftKey }; setGrab(true); return; }
+    const h = w.walking || e.button > 0 ? null : w.pick(...at), sel = h?.sel;
+    const held = !!h && !!sel && h.floor === ed.state.floor && ed.state.sel.some((x) => x.id === sel.id) && ["item", "opening", "stair", "wall", "roof"].includes(sel.kind);
+    if (e.button > 0 || (e.shiftKey && !ed.state.placing && !held)) { e.preventDefault(); g.current = { is: "pan", last: at, from: at, moved: false, hit: e.button ? null : w.pick(...at), shift: e.shiftKey }; setGrab(true); return; }
     const ring = w.ring();
     if (ring) {
       const k = w.project(ring.knob, ring.z, floorId), on = w.onPlane(at[0], at[1], ring.z);
       if (on && dist([k.x, k.y], at) < (e.pointerType === "touch" ? 26 : 15)) { ed.set({ busy: true }); g.current = { is: "ring", base: ed.state.plan, c: ring.c, z: ring.z, start: Math.atan2(on[1] - ring.c[1], on[0] - ring.c[0]) }; return; }
     }
-    const h = w.walking ? null : w.pick(...at), sel = h?.sel;
     // Only what's already selected moves, so looking round never shifts anything.
-    if (h && sel && !ed.state.placing && h.floor === ed.state.floor && ed.state.sel.some((x) => x.id === sel.id) && ["item", "opening", "stair", "wall", "roof"].includes(sel.kind)) {
+    if (h && held && !ed.state.placing) {
       const from = w.onPlane(at[0], at[1], h.z);
-      if (from) { ed.set({ busy: true, hover: null, view: w.view2d }); g.current = { is: "drag", from, z: h.z, base: ed.state.plan, sel: ed.state.sel }; return; }
+      if (from) { ed.set({ busy: true, hover: null, view: w.view2d }); g.current = { is: "drag", from, at, z: h.z, base: ed.state.plan, sel: ed.state.sel, hit: h, shift: e.shiftKey, moved: false }; return; }
     }
     g.current = { is: "turn", last: at, from: at, moved: false, hit: h, shift: e.ctrlKey || e.metaKey };
   };
@@ -170,7 +171,7 @@ export default function View3d() {
       x.d = d; x.mid = m;
       return;
     }
-    if (x.is === "drag") { const p = w.onPlane(at[0], at[1], x.z); if (p) dragSel(ed, x.base, x.sel, x.from, p, e.altKey); return; }
+    if (x.is === "drag") { if (!x.moved && dist(at, x.at) < 4) return; x.moved = true; const p = w.onPlane(at[0], at[1], x.z); if (p) dragSel(ed, x.base, x.sel, x.from, p, e.altKey, e.shiftKey); return; }
     if (x.is === "ring") {
       const p = w.onPlane(at[0], at[1], x.z);
       if (!p) return;
@@ -192,7 +193,11 @@ export default function View3d() {
     setGrab(false);
     if (!x || !w) return;
     if (x.is === "pinch") return;
-    if (x.is === "drag" || x.is === "ring") { ed.set({ busy: false, guides: [] }); return ed.commit(x.base); }
+    if (x.is === "drag" || x.is === "ring") {
+      ed.set({ busy: false, guides: [] });
+      if (x.is === "drag" && !x.moved && x.shift) return ed.select(ed.state.sel.filter((q) => q.id !== x.hit.sel!.id));
+      return ed.commit(x.base);
+    }
     if (x.moved) return;
     if (e.button && x.is === "pan") return;
     if (ed.state.placing) { const p = w.onPlane(...local(e)); if (p) { const { guides: _g, ...d } = itemAt(ed, ed.state.placing, p, e.altKey); placeItem(ed, ed.state.placing, d.i, e.shiftKey); } return; }

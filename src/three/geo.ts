@@ -1,7 +1,7 @@
 import { BufferGeometry, Color, Float32BufferAttribute, Matrix4, ShapeUtils, Vector2, Vector3 } from "three";
 import type { Floor, Item, ItemDef, Part, Plan } from "../../shared/plan.ts";
 import { placeOf } from "../geometry/build.ts";
-import { solid, type V3 } from "../geometry/solid.ts";
+import { solid, type Soft, type V3 } from "../geometry/solid.ts";
 import { area, type Pt } from "../geometry/vec.ts";
 
 /*
@@ -38,7 +38,7 @@ function convex(p: Vector2[]): boolean {
 export interface Paint { face: (p: V3) => Color; line?: Color }
 /** Collects faces and lines, then makes one geometry of each. */
 export class Pile {
-  private pos: number[] = []; private col: number[] = []; private lp: number[] = []; private lc: number[] = [];
+  private pos: number[] = []; private col: number[] = []; private lp: number[] = []; private lc: number[] = []; private lo: number[] = []; private la: number[] = []; private lb: number[] = [];
   faces(faces: V3[][], colour: Color | ((p: V3) => Color)) {
     for (const f of faces) for (const [a, b, c] of triangles(f)) for (const p of [a, c, b]) { this.pos.push(p[0] * M, p[2] * M, p[1] * M); const k = typeof colour === "function" ? colour(p) : colour; this.col.push(k.r, k.g, k.b); }
     return this;
@@ -47,11 +47,21 @@ export class Pile {
     for (const [a, b] of edges) { this.lp.push(a[0] * M, a[2] * M, a[1] * M, b[0] * M, b[2] * M, b[1] * M); for (let i = 0; i < 2; i++) this.lc.push(colour.r, colour.g, colour.b); }
     return this;
   }
+  /** Lines for rounded surfaces, drawn only where they're the outline. */
+  soft(edges: Soft[], colour: Color) {
+    const put = (l: number[], p: V3) => l.push(p[0] * M, p[2] * M, p[1] * M);
+    // Lines before these have no side points, which means always drawn.
+    for (const l of [this.lo, this.la, this.lb]) while (l.length < this.lp.length) l.push(0);
+    for (const [a, b, c, d] of edges) for (const [p, q] of [[a, b], [b, a]]) { put(this.lp, p); put(this.lo, q); put(this.la, c); put(this.lb, d); this.lc.push(colour.r, colour.g, colour.b); }
+    return this;
+  }
   get hasFaces() { return this.pos.length > 0; }
   get hasLines() { return this.lp.length > 0; }
   get linePoints() { return this.lp; }
   mesh(): BufferGeometry { const g = new BufferGeometry(); g.setAttribute("position", new Float32BufferAttribute(this.pos, 3)); g.setAttribute("color", new Float32BufferAttribute(this.col, 3)); g.computeVertexNormals(); return g; }
-  line(): BufferGeometry { const g = new BufferGeometry(); g.setAttribute("position", new Float32BufferAttribute(this.lp, 3)); g.setAttribute("color", new Float32BufferAttribute(this.lc, 3)); return g; }
+  line(): BufferGeometry { const g = new BufferGeometry(); g.setAttribute("position", new Float32BufferAttribute(this.lp, 3)); g.setAttribute("color", new Float32BufferAttribute(this.lc, 3));
+    if (this.lo.length) { for (const [n, l] of [["other", this.lo], ["sideA", this.la], ["sideB", this.lb]] as const) { while (l.length < this.lp.length) l.push(0); g.setAttribute(n, new Float32BufferAttribute(l, 3)); } }
+    return g; }
 }
 
 /** A flat plate with holes through it. */
@@ -109,19 +119,19 @@ export function branches(def: ItemDef): [V3, V3][] {
 export const isTree = (d: ItemDef) => /\bfoliage\b/.test(d.tags ?? "");
 
 export interface ItemGeo { body: BufferGeometry | null; glass: BufferGeometry | null; lines: BufferGeometry }
-export function itemGeometry(def: ItemDef, p: Palette, teal: boolean, shaded: boolean): ItemGeo {
+export function itemGeometry(def: ItemDef, p: Palette, accent: boolean, shaded: boolean): ItemGeo {
   const body = new Pile(), glass = new Pile(), mix = new Color();
   const of = (part: Part): Color | ((q: V3) => Color) => {
     if (!shaded) return p.face;
     if (part.tone !== "hi") return part.tone === "dim" ? p.faceDim : p.face;
     // Bright at the top, falling away to dark at the floor.
-    const [top, bottom] = teal ? [p.tealTop, p.tealBottom] : [p.paleTop, p.paleBottom];
+    const [top, bottom] = accent ? [p.tealTop, p.tealBottom] : [p.paleTop, p.paleBottom];
     return (q) => mix.copy(bottom).lerp(top, Math.max(0, Math.min(1, q[2] / def.h)) ** 1.6);
   };
   for (const part of def.parts) {
-    const s = solid(part), line = part.tone === "dim" || part.tone === "glass" ? p.lineDim : shaded && teal && part.tone === "hi" ? p.lineTeal : p.line;
+    const s = solid(part), line = accent ? p.lineTeal : part.tone === "dim" || part.tone === "glass" ? p.lineDim : p.line;
     (part.tone === "glass" ? glass : body).faces(s.faces, part.tone === "glass" ? p.glass : of(part));
-    if (!isTree(def)) body.lines(s.edges, line);
+    if (!isTree(def)) body.lines(s.edges, line).soft(s.soft, line);
   }
   if (isTree(def)) body.lines(branches(def), p.line);
   return { body: body.hasFaces ? body.mesh() : null, glass: glass.hasFaces ? glass.mesh() : null, lines: body.line() };

@@ -86,6 +86,8 @@ export const roomSchema = z.object({ id, x: mm, y: mm, name: text });
 export const itemSchema = z.object({
   id, def: id, x: mm, y: mm, z: mm.optional(), rot: deg, w: size, d: size, h: size,
   mirror: z.boolean().optional(), locked: z.boolean().optional(), group: id.optional(), name: text.optional(),
+  /** Drawn in the accent colour, because the person marked it. */
+  accent: z.boolean().optional(),
   /** Belongs outside: stays with the ground whichever floor is shown. */
   roof: id.optional(),
 });

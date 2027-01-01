@@ -129,8 +129,7 @@ function homeWorkshop(): Plan {
   p = put(p, "compressor", 12500, 8700, 180);
   p = put(p, "car-offroad", 15500, 6500, 180);
   // Print and server room
-  p = put(p, "rack-24u", 19600, 700, 0);
-  for (const id of ["ups-2u", "server-4u", "nas-2u", "server-2u", "server-1u", "patch-24", "switch-24"]) p = put(p, id, 19600, 700, 0);
+  p = put(p, "full-rack-24u", 19600, 700, 0);
   p = put(p, "bench-2000", 17180, 380, 0);
   for (const [id, x] of [["bambu-p1s", 16480], ["bambu-h2d", 17030], ["prusa-core-one", 17700]] as const) p = put(p, id, x, 360, 0);
   p = put(p, "filament-rack", 16210, 2000, 270);

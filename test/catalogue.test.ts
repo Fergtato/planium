@@ -37,6 +37,6 @@ test("an item that no longer exists becomes a box of its saved size", () => {
 test("search finds things by the words people use", () => {
   assert.equal(search(CATALOGUE, "bambu p1s")[0].id, "bambu-p1s");
   assert.ok(search(CATALOGUE, "4x4").length >= 3);
-  assert.ok(search(CATALOGUE, "rack 42u")[0].id === "rack-42u");
+  assert.ok(search(CATALOGUE, "rack 42u")[0].id === "full-rack-42u");
   assert.equal(search(CATALOGUE, "zzzz").length, 0);
 });

@@ -3,7 +3,7 @@ import { addRoom, addWall, clampOpenings, fitRoom } from "../geometry/edit.ts";
 import { OPENINGS } from "../geometry/openings.ts";
 import { snapItem, snapPoint, type SnapOpts } from "../geometry/snap.ts";
 import { parseLength, type Units } from "../geometry/units.ts";
-import { add, area, bounds, clamp, dist, dot, mod, onSegment, round, sub, turn, unit, type Pt } from "../geometry/vec.ts";
+import { add, area, bounds, clamp, dist, dot, lockAxis, mod, onSegment, round, sub, turn, unit, type Pt } from "../geometry/vec.ts";
 import { shapes, sideOf } from "../geometry/walls.ts";
 import { getPrefs } from "../prefs";
 import { addItem, floorOf, moveSel, newItem, onFloor, turnSel, withRiders, type Sel } from "./ops.ts";
@@ -123,14 +123,16 @@ export function placeItem(ed: Editor, def: ItemDef, at: { x: number; y: number; 
 }
 
 /** One step of dragging what's selected. */
-export function dragSel(ed: Editor, base: Plan, sel: Sel[], from: Pt, to: Pt, alt: boolean): void {
-  const f = floorOf(base, ed.floor.id), o = snapping(ed, alt), raw = sub(to, from), one = sel.length === 1 ? sel[0] : null, grid = o.free ? 1 : Math.max(10, o.grid);
+export function dragSel(ed: Editor, base: Plan, sel: Sel[], from: Pt, to: Pt, alt: boolean, straight = false): void {
+  const f = floorOf(base, ed.floor.id), o = snapping(ed, alt), raw = straight ? lockAxis(sub(to, from)) : sub(to, from), one = sel.length === 1 ? sel[0] : null, grid = o.free ? 1 : Math.max(10, o.grid);
   if (one?.kind === "item") {
     const i = f.items.find((x) => x.id === one.id);
     if (!i || i.locked) return;
     const def = ed.defOf(i), skip = withRiders(base, f, new Set([i.id]));
     if (i.roof || def.on === "roof") return ed.show(moveSel(base, f.id, sel, [Math.round(raw[0] / grid) * grid, Math.round(raw[1] / grid) * grid], { settle: true }), { guides: [] });
     const s = snapItem(f, { ...i, x: i.x + raw[0], y: i.y + raw[1] }, { tol: o.tol, grid, free: o.free, back: def.back, mount: def.on === "wall", others: others(ed, base, skip) });
+    // Held to one direction: nothing it passes may pull it sideways or turn it.
+    if (straight) { if (raw[0]) s.y = i.y; else s.x = i.x; s.rot = i.rot; s.guides = []; }
     const turned = s.rot !== i.rot ? turnSel(base, f.id, sel, mod(s.rot - i.rot, 360)) : base;
     return ed.show(moveSel(turned, f.id, sel, [s.x - i.x, s.y - i.y], { settle: true }), { guides: s.guides });
   }

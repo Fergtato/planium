@@ -22,9 +22,9 @@ export function readPalette(el: HTMLElement, shaded: boolean): Palette {
         tealTop: mix("accent", 58, "bg-100"), tealBottom: mix("accent", 10, "bg-100"), line: mix("ink-300", 70, "bg-200"), lineDim: mix("ink-300", 40, "bg-200"), lineTeal: mix("accent", 60, "bg-200"), glass: get("var(--ink-100)"), ink: get("var(--ink-100)"), accent: get("var(--accent)"),
       }
     : {
-        back: get("var(--bg-000)"), ground: get("var(--bg-000)"), grid: get("var(--line-200)"), boards: get("var(--bg-000)"), wall: get("var(--bg-000)"), wallLine: get("var(--ink-100)"),
+        back: get("var(--bg-000)"), ground: get("var(--bg-000)"), grid: get("var(--line-200)"), boards: mix("bg-100", 60, "bg-000"), wall: get("var(--bg-000)"), wallLine: get("var(--ink-100)"),
         area: get("var(--bg-000)"), areaLine: mix("ink-300", 70, "bg-000"), face: get("var(--bg-000)"), faceDim: get("var(--bg-000)"), paleTop: get("var(--bg-000)"), paleBottom: get("var(--bg-000)"),
-        tealTop: get("var(--bg-000)"), tealBottom: get("var(--bg-000)"), line: get("var(--ink-200)"), lineDim: mix("ink-300", 80, "bg-000"), lineTeal: get("var(--ink-200)"), glass: get("var(--ink-100)"), ink: get("var(--ink-100)"), accent: get("var(--accent)"),
+        tealTop: get("var(--bg-000)"), tealBottom: get("var(--bg-000)"), line: get("var(--ink-200)"), lineDim: mix("ink-300", 80, "bg-000"), lineTeal: get("var(--accent)"), glass: get("var(--ink-100)"), ink: get("var(--ink-100)"), accent: get("var(--accent)"),
       };
   probe.remove();
   return p;

@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperti
 import { useDialog, usePhone } from "hexium";
 import { newId, type Plan } from "../../shared/plan.ts";
 import { angleSnap, snapPoint } from "../geometry/snap.ts";
-import { add, bounds, clamp, dist, round, sub, type Pt } from "../geometry/vec.ts";
+import { add, bounds, clamp, dist, lockAxis, round, sub, type Pt } from "../geometry/vec.ts";
 import { usePrefs } from "../prefs";
 import { extent } from "../thumb.ts";
 import { dragHandle } from "./handles.ts";
@@ -17,7 +17,7 @@ type Gesture =
   | { is: "pinch"; d: number; mid: Pt; view: View }
   | { is: "press"; from: Pt; at: Pt; hit: Sel | null; was: boolean; shift: boolean }
   | { is: "drag"; from: Pt; base: Plan; sel: Sel[] }
-  | { is: "handle"; id: string; base: Plan; sel: Sel; moved: boolean }
+  | { is: "handle"; id: string; from: Pt; base: Plan; sel: Sel; moved: boolean }
   | { is: "box"; a: Pt; add: Sel[] }
   | { is: "tool"; at: Pt; moved: boolean };
 
@@ -150,7 +150,7 @@ export function Stage() {
     if (e.button === 1 || e.button === 2 || space.current) { e.preventDefault(); g.current = { is: "pan", from: at, view: s.view, click: null }; setPanning(true); return; }
     if (e.button) return;
     const handle = (e.target as Element).closest("[data-handle]")?.getAttribute("data-handle");
-    if (handle && s.sel[0]) { ed.set({ busy: true }); g.current = { is: "handle", id: handle, base: s.plan, sel: s.sel[0], moved: false }; return; }
+    if (handle && s.sel[0]) { ed.set({ busy: true }); g.current = { is: "handle", id: handle, from: p, base: s.plan, sel: s.sel[0], moved: false }; return; }
     if (s.tool === "select") {
       const tol = (e.pointerType === "touch" ? 14 : 6) / s.view.k, h = hit(s.plan, ed.floor, p, tol, s.roofs), was = !!h && s.sel.some((x) => same(x, h));
       // Ground, rooms and roof outlines are picked by a click; dragging on them does what empty space does.
@@ -190,8 +190,8 @@ export function Stage() {
       } else { ed.set({ hover: null }); g.current = { is: "box", a: x.from, add: x.shift ? ed.state.sel : [] }; }
       return move(e);
     }
-    if (x.is === "drag") return dragSel(ed, x.base, x.sel, x.from, p, e.altKey);
-    if (x.is === "handle") { x.moved = true; const r = dragHandle(x.base, ed.floor.id, x.sel, x.id, p, snapping(ed, e.altKey)); return ed.show(r.plan, { guides: r.guides }); }
+    if (x.is === "drag") return dragSel(ed, x.base, x.sel, x.from, p, e.altKey, e.shiftKey);
+    if (x.is === "handle") { x.moved = true; const r = dragHandle(x.base, ed.floor.id, x.sel, x.id, e.shiftKey && x.id.includes(":") || e.shiftKey && x.id[0] === "m" ? add(x.from, lockAxis(sub(p, x.from))) : p, snapping(ed, e.altKey || e.shiftKey)); return ed.show(r.plan, { guides: r.guides }); }
     if (x.is === "box") { const inb = inBox(ed.state.plan, ed.floor, x.a, p); return ed.set({ draft: { is: "box", a: x.a, b: p }, sel: withGroups(ed.floor, [...x.add, ...inb.filter((s) => !x.add.some((y) => same(s, y)))]) }); }
     if (dist(at, x.at) > 6) x.moved = true;
     preview(p, e);

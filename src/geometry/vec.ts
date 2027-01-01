@@ -11,6 +11,8 @@ export const unit = (a: Pt): Pt => { const l = len(a) || 1; return [a[0] / l, a[
 export const normal = (u: Pt): Pt => [-u[1], u[0]];
 export const round = (p: Pt): Pt => [Math.round(p[0]), Math.round(p[1])];
 export const clamp = (n: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, n));
+/** The longer direction of a move, and none of the other: what holding Shift does. */
+export const lockAxis = (by: Pt): Pt => (Math.abs(by[0]) >= Math.abs(by[1]) ? [by[0], 0] : [0, by[1]]);
 export const mod = (n: number, m: number) => ((n % m) + m) % m;
 
 /** Turns a point about the origin, clockwise on screen. */

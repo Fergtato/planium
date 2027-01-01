@@ -43,6 +43,7 @@ export function Inspector() {
           {can("item", "stair", "roof", "area", "label", "measure") && <Act icon="copy" name="Duplicate" kbd="Ctrl D" onClick={() => actions.duplicate(ed)} />}
           {items.length > 1 && <Act icon="link" name={grouped ? "Ungroup" : "Group"} kbd="Ctrl G" on={grouped} onClick={() => actions.group(ed)} />}
           {items.length > 0 && <Act icon="lock" name={locked ? "Unlock" : "Lock in place"} kbd="Ctrl L" on={locked} onClick={() => actions.lock(ed)} />}
+          {items.length > 0 && <Act tool="accent" name={items.some((i) => i.accent) ? "Remove the accent colour" : "Use the accent colour"} on={items.some((i) => i.accent)} onClick={() => actions.accent(ed)} />}
           <Act icon="trash" name="Delete" kbd="Del" danger disabled={locked && items.length === sel.length} onClick={() => actions.remove(ed)} />
         </div>
       )}

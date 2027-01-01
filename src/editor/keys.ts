@@ -37,6 +37,10 @@ export const actions = {
     const ids = new Set(ed.state.sel.map((s) => s.id)), on = !ed.floor.items.some((i) => ids.has(i.id) && i.locked);
     ed.change((p) => ({ ...p, floors: p.floors.map((f) => (f.id !== ed.floor.id ? f : { ...f, items: f.items.map((i) => { if (!ids.has(i.id)) return i; const { locked: _l, ...rest } = i; return on ? { ...rest, locked: true } : rest; }) })) }));
   },
+  accent: (ed: Editor) => {
+    const ids = new Set(ed.state.sel.map((s) => s.id)), on = !ed.floor.items.some((i) => ids.has(i.id) && i.accent);
+    ed.change((p) => ({ ...p, floors: p.floors.map((f) => (f.id !== ed.floor.id ? f : { ...f, items: f.items.map((i) => { if (!ids.has(i.id)) return i; const { accent: _a, ...rest } = i; return on ? { ...rest, accent: true } : rest; }) })) }));
+  },
   nudge: (ed: Editor, x: number, y: number) => ed.change((p) => moveSel(p, ed.floor.id, ed.state.sel, [x, y], { settle: true })),
   all: (ed: Editor) => ed.set({ tool: "select", sel: [...ed.floor.items.filter((i) => !i.locked && !i.roof).map((i): Sel => ({ kind: "item", id: i.id })), ...ed.floor.walls.map((w): Sel => ({ kind: "wall", id: w.id }))] }),
 };

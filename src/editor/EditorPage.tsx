@@ -105,7 +105,7 @@ function Workspace({ reload }: { reload: () => void }) {
     <main className="cx-main">
       <TopBar
         lead={phone ? <Button variant="ghost" size="sm" icon="chevron-left" aria-label="All plans" onClick={back} /> : <Button variant="ghost" size="sm" icon="sidebar" aria-label={library ? "Hide the library" : "Show the library"} aria-pressed={library} onClick={() => setPrefs({ library: !library })} />}
-        crumbs={[...(phone ? [] : [<a key="p" href="/" onClick={(e) => { e.preventDefault(); back(); }}>Plans</a>]), naming ? <InlineRename key="r" value={name} onCommit={(v) => void rename(v)} onCancel={() => setNaming(false)} /> : <button key="n" type="button" className="pl-name" title="Rename" onClick={() => setNaming(true)}>{name}</button>]}
+        crumbs={[...(phone ? [] : [<a key="p" href="/" onClick={(e) => { e.preventDefault(); back(); }}>Plans</a>]), naming ? <InlineRename key="r" value={name} onCommit={(v) => void rename(v)} onCancel={() => setNaming(false)} /> : <span key="n" role="button" tabIndex={0} className="pl-name" title="Rename" onClick={() => setNaming(true)} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); e.stopPropagation(); setNaming(true); } }}>{name}</span>]}
         actions={phone ? <><Button variant="ghost" size="sm" icon="undo" aria-label="Undo" disabled={!undo} onClick={ed.undo} /><OverflowMenu label="Plan" items={menu} /></> : <>
           <Button variant="ghost" size="sm" icon="undo" aria-label="Undo" title="Undo (Ctrl Z)" disabled={!undo} onClick={ed.undo} />
           <Button variant="ghost" size="sm" icon="redo" aria-label="Redo" title="Redo (Ctrl Shift Z)" disabled={!redo} onClick={ed.redo} />
